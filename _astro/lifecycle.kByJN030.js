@@ -1,0 +1,1 @@
+function e(e){let t;document.addEventListener(`astro:page-load`,()=>{t?.(),t=e()}),document.addEventListener(`astro:before-swap`,()=>{t?.(),t=void 0})}function t(){return window.matchMedia(`(hover: hover) and (pointer: fine)`).matches}export{e as n,t};

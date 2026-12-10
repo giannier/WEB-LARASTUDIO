@@ -1,0 +1,1 @@
+import{i as e,r as t}from"./smooth-scroll.DMv5tTvI.js";var n=document.documentElement;document.addEventListener(`astro:page-load`,()=>{t();try{sessionStorage.setItem(`lara:visited`,`1`)}catch{}}),document.addEventListener(`astro:before-swap`,()=>e()),document.addEventListener(`astro:after-swap`,()=>n.classList.replace(`no-js`,`js`));

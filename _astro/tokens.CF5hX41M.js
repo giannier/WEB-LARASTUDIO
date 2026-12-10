@@ -1,0 +1,1 @@
+var e={out:`cubic-bezier(0.23, 1, 0.32, 1)`,inOut:`cubic-bezier(0.77, 0, 0.175, 1)`},t={instant:150,fast:250,base:300,slow:600,slower:900};t.instant/1e3,t.fast/1e3,t.base/1e3,t.slow/1e3,t.slower/1e3;export{e as n,t};

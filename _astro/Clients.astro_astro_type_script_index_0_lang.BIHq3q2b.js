@@ -1,0 +1,1 @@
+import{n as e}from"./lifecycle.kByJN030.js";e(()=>{let e=document.querySelector(`[data-clients]`),t=e?.querySelector(`[data-marquee]`),n=e?.querySelector(`[data-marquee-toggle]`);if(!t||!n)return;let r=()=>{let e=t.toggleAttribute(`data-paused`);n.textContent=e?`Reanudar`:`Pausar`};return n.addEventListener(`click`,r),()=>n.removeEventListener(`click`,r)});

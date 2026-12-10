@@ -1,0 +1,1 @@
+import"./tokens.CF5hX41M.js";var e=1/Math.tan(52*Math.PI/180),t=t=>t*e,n=e=>Number(e.toFixed(2));function r(e,r,i,a){let o=t(r),s=t=>-o+t*(e+o),c=n(s(i)),l=n(s(a));return`polygon(${c}px ${r}px, ${n(c+o)}px 0px, ${n(l+o)}px 0px, ${l}px ${r}px)`}export{r as t};
