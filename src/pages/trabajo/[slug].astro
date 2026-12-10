@@ -1,0 +1,98 @@
+---
+import type { GetStaticPaths } from 'astro';
+import { render } from 'astro:content';
+import { getWork } from '@/lib/work';
+import { Image } from 'astro:assets';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import Label from '@/components/ui/Label.astro';
+import Rule from '@/components/ui/Rule.astro';
+import CaseCover from '@/components/blocks/CaseCover.astro';
+import { disciplineLabels } from '@/content.config';
+
+export const getStaticPaths = (async () => {
+  const cases = await getWork();
+  return cases.map((entry) => ({ params: { slug: entry.id }, props: { entry } }));
+}) satisfies GetStaticPaths;
+
+const { entry } = Astro.props;
+const { Content } = await render(entry);
+const { title, client, year, sector, disciplines, cover, coverArt, coverAlt, summary, results, placeholder } = entry.data;
+---
+
+<BaseLayout title={title} description={summary} ogType="article" noindex={placeholder} headerTheme="ink">
+  <article>
+    <header data-surface="ink" class="page-x pb-l pt-[calc(var(--header-height)+var(--space-xl))]">
+      <Label muted>Caso de estudio</Label>
+      <h1 class="mt-s font-display text-step-5 leading-[0.95]">{title}</h1>
+      <p class="mt-m max-w-[40rem] text-step-1 text-fg-muted">{summary}</p>
+    </header>
+
+    {
+      cover ? (
+        <Image src={cover} alt={coverAlt} widths={[640, 1280, 1920]} sizes="100vw" class="h-auto w-full" loading="eager" />
+      ) : (
+        coverArt && <CaseCover art={coverArt} placeholder={placeholder} alt={coverAlt} class="case-hero-cover" />
+      )
+    }
+
+    <section data-surface="paper" class="page-x py-l" aria-label="Ficha del proyecto">
+      <dl class="grid grid-cols-2 gap-m md:grid-cols-4">
+        <div><dt><Label muted>Cliente</Label></dt><dd class="mt-2xs">{client}</dd></div>
+        <div><dt><Label muted>Año</Label></dt><dd class="mt-2xs">{year}</dd></div>
+        <div><dt><Label muted>Sector</Label></dt><dd class="mt-2xs">{sector}</dd></div>
+        <div>
+          <dt><Label muted>Disciplinas</Label></dt>
+          <dd class="mt-2xs">{disciplines.map((d) => disciplineLabels[d]).join(', ')}</dd>
+        </div>
+      </dl>
+      <Rule class="mt-l" />
+      <div class="prose-case mt-l max-w-[44rem]">
+        <Content />
+      </div>
+
+      {
+        results.length > 0 && (
+          <ul class="mt-l grid list-none gap-m p-0 md:grid-cols-3">
+            {results.map((result) => (
+              <li>
+                <p class="font-display text-step-4">{result.value}</p>
+                <Label muted>{result.label}</Label>
+              </li>
+            ))}
+          </ul>
+        )
+      }
+
+      <div class="mt-xl">
+        <a href="/trabajo/" class="underline underline-offset-4">Volver al índice de trabajo</a>
+      </div>
+    </section>
+  </article>
+</BaseLayout>
+
+<style>
+  :global(.case-hero-cover) {
+    aspect-ratio: 16 / 9;
+  }
+
+  @media (max-width: 47.99rem) {
+    :global(.case-hero-cover) {
+      aspect-ratio: 4 / 5;
+    }
+  }
+
+  .prose-case :global(h2) {
+    margin-top: var(--space-l);
+    font-size: var(--step-2);
+  }
+
+  .prose-case :global(p) {
+    margin-top: var(--space-s);
+  }
+
+  .prose-case :global(blockquote) {
+    padding-left: var(--space-s);
+    border-left: var(--hairline) solid var(--line);
+    color: var(--fg-muted);
+  }
+</style>

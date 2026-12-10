@@ -1,0 +1,146 @@
+---
+/**
+ * Preloader (signature moment 1): first visit per browser session only, < 1.6s total.
+ * The wordmark is revealed by a clip-path wipe along --brand-angle (the provisional SVG is
+ * one filled compound path, so stroke drawing is not possible) while a mono counter runs
+ * 000 -> 100; then the whole layer exits with a diagonal wipe.
+ *
+ * Never blocks content: the markup ships `hidden` and is only shown by the inline script
+ * below (JS on, first visit, no reduced motion). A failsafe removes it after 2.4s even if
+ * the animation module never loads. Place it as the first child of <body> (BaseLayout
+ * `preloader` slot) so it is shown before the page paints.
+ */
+import Logo from '@/components/ui/Logo.astro';
+---
+
+<div class="preloader" data-preloader hidden aria-hidden="true">
+  <div class="preloader__mark" data-preloader-mark>
+    <Logo title="" />
+  </div>
+  <span class="preloader__count" data-preloader-count>000</span>
+</div>
+<script is:inline>
+  (() => {
+    const el = document.currentScript && document.currentScript.previousElementSibling;
+    if (!el) return;
+    try {
+      if (sessionStorage.getItem('lara:visited')) return;
+    } catch {
+      return;
+    }
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const root = document.documentElement;
+    el.hidden = false;
+    root.classList.add('is-preloading');
+    window.__laraPreloaderFailsafe = window.setTimeout(() => {
+      el.remove();
+      root.classList.remove('is-preloading');
+    }, 2400);
+  })();
+</script>
+
+<script>
+  import { wipePolygon } from '@/lib/geometry';
+  import { getLenis } from '@/lib/motion/smooth-scroll';
+  import { easingCss } from '@/lib/motion/tokens';
+
+  declare global {
+    interface Window {
+      __laraPreloaderFailsafe?: number;
+    }
+  }
+
+  /** Animation end, or a grace period if the page is throttled (background tab). */
+  const settled = (animation: Animation, ms: number) =>
+    Promise.race([animation.finished.catch(() => undefined), new Promise((resolve) => window.setTimeout(resolve, ms + 250))]);
+
+  const REVEAL_MS = 950;
+  const REVEAL_DELAY_MS = 100;
+  const EXIT_MS = 450;
+
+  function countUp(el: HTMLElement, duration: number): Promise<void> {
+    return new Promise((resolve) => {
+      const start = performance.now();
+      const step = (now: number) => {
+        const t = Math.min((now - start) / duration, 1);
+        el.textContent = String(Math.round(100 * (1 - Math.pow(1 - t, 3)))).padStart(3, '0');
+        if (t < 1) requestAnimationFrame(step);
+        else resolve();
+      };
+      requestAnimationFrame(step);
+    });
+  }
+
+  async function run(layer: HTMLElement): Promise<void> {
+    window.clearTimeout(window.__laraPreloaderFailsafe);
+    try {
+      sessionStorage.setItem('lara:visited', '1');
+    } catch {
+      /* storage unavailable: the preloader simply shows again next time */
+    }
+
+    const root = document.documentElement;
+    const mark = layer.querySelector<HTMLElement>('[data-preloader-mark]');
+    const count = layer.querySelector<HTMLElement>('[data-preloader-count]');
+
+    const finish = () => {
+      root.classList.remove('is-preloading');
+      getLenis()?.start();
+    };
+
+    try {
+      if (mark && count) {
+        const { width, height } = mark.getBoundingClientRect();
+        const reveal = mark.animate(
+          [{ clipPath: wipePolygon(width, height, 0, 0) }, { clipPath: wipePolygon(width, height, 0, 1) }],
+          { duration: REVEAL_MS, delay: REVEAL_DELAY_MS, easing: easingCss.out, fill: 'both' },
+        );
+        await Promise.all([settled(reveal, REVEAL_MS + REVEAL_DELAY_MS), countUp(count, REVEAL_MS + REVEAL_DELAY_MS)]);
+      }
+      const { innerWidth: vw, innerHeight: vh } = window;
+      const exit = layer.animate(
+        [{ clipPath: wipePolygon(vw, vh, 0, 1) }, { clipPath: wipePolygon(vw, vh, 1, 1) }],
+        { duration: EXIT_MS, easing: easingCss.inOut, fill: 'forwards' },
+      );
+      finish();
+      await settled(exit, EXIT_MS);
+    } finally {
+      finish();
+      layer.remove();
+    }
+  }
+
+  const layer = document.querySelector<HTMLElement>('[data-preloader]');
+  if (layer && !layer.hidden && layer.isConnected) void run(layer);
+</script>
+
+<style>
+  .preloader {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-preloader);
+    display: grid;
+    place-items: center;
+    background-color: var(--ink);
+    color: var(--paper);
+  }
+
+  .preloader__mark {
+    width: min(78vw, 40rem);
+    clip-path: polygon(0 0, 0 0, 0 0, 0 0);
+  }
+
+  .preloader__count {
+    position: absolute;
+    right: var(--page-margin);
+    bottom: var(--space-m);
+    font-family: var(--font-mono-family);
+    font-size: var(--step-1);
+    letter-spacing: 0.08em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  :global(html.is-preloading) {
+    overflow: hidden;
+  }
+</style>

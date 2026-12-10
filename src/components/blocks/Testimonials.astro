@@ -1,0 +1,321 @@
+---
+/**
+ * Testimonials: crossfading quotes with prev / next / pause controls.
+ * - No JS: every quote is listed (nothing hidden).
+ * - JS: quotes share one grid cell (height = tallest, no layout shift) and crossfade.
+ *   Auto-advance every 7s; pauses on hover/focus and via the pause button (WCAG 2.2.2).
+ * - Reduced motion: no auto-advance and an instant swap.
+ */
+import SectionHead from '@/components/ui/SectionHead.astro';
+import { hasPlaceholders, testimonials } from '@/data/home';
+
+interface Props {
+  index: string;
+}
+
+const { index } = Astro.props;
+const total = String(testimonials.length).padStart(2, '0');
+---
+
+<section class="testimonials page-x" data-surface="paper" aria-labelledby="testimonials-title" data-testimonials>
+  <SectionHead
+    id="testimonials-title"
+    title="Testimonios"
+    index={index}
+    note={hasPlaceholders(testimonials) ? 'Citas de ejemplo' : undefined}
+  />
+
+  <div class="testimonials__body">
+    <div class="testimonials__slides" data-slides>
+      {
+        testimonials.map((item, i) => (
+          <figure class="testimonial" data-slide aria-label={`${i + 1} de ${testimonials.length}`}>
+            <blockquote class="testimonial__quote">
+              <p>{item.quote}</p>
+            </blockquote>
+            <figcaption class="testimonial__author">
+              <span class="testimonial__name">{item.author}</span>
+              <span>
+                {item.role}, {item.company}
+              </span>
+            </figcaption>
+          </figure>
+        ))
+      }
+    </div>
+
+    <div class="testimonials__controls" data-controls hidden>
+      <span class="testimonials__counter" aria-hidden="true">
+        <span data-current>01</span> / {total}
+      </span>
+      <div class="testimonials__buttons">
+        <button type="button" class="testimonials__button" data-prev aria-label="Testimonio anterior">←</button>
+        <button type="button" class="testimonials__button" data-next aria-label="Testimonio siguiente">→</button>
+        <button type="button" class="testimonials__button testimonials__button--text" data-pause>Pausar</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  import { onPage } from '@/lib/lifecycle';
+  import { prefersReducedMotion } from '@/lib/motion/reduced-motion';
+
+  const INTERVAL_MS = 7000;
+
+  onPage(() => {
+    const section = document.querySelector<HTMLElement>('[data-testimonials]');
+    const slidesRoot = section?.querySelector<HTMLElement>('[data-slides]');
+    const controls = section?.querySelector<HTMLElement>('[data-controls]');
+    if (!section || !slidesRoot || !controls) return;
+
+    const slides = [...slidesRoot.querySelectorAll<HTMLElement>('[data-slide]')];
+    const current = controls.querySelector<HTMLElement>('[data-current]');
+    const prev = controls.querySelector<HTMLButtonElement>('[data-prev]');
+    const next = controls.querySelector<HTMLButtonElement>('[data-next]');
+    const pause = controls.querySelector<HTMLButtonElement>('[data-pause]');
+    if (slides.length < 2 || !current || !prev || !next || !pause) return;
+
+    const reduced = prefersReducedMotion();
+    let index = 0;
+    let timer = 0;
+    let userPaused = reduced;
+    let hovering = false;
+
+    controls.hidden = false;
+    pause.hidden = reduced;
+
+    const show = (to: number, announce: boolean) => {
+      index = (to + slides.length) % slides.length;
+      slides.forEach((slide, i) => {
+        const active = i === index;
+        slide.toggleAttribute('data-active', active);
+        slide.inert = !active;
+        slide.setAttribute('aria-hidden', String(!active));
+      });
+      current.textContent = String(index + 1).padStart(2, '0');
+      // Announce only user-initiated changes; auto-rotation stays silent.
+      slidesRoot.setAttribute('aria-live', announce ? 'polite' : 'off');
+    };
+
+    const stop = () => {
+      window.clearInterval(timer);
+      timer = 0;
+    };
+    const start = () => {
+      stop();
+      if (!userPaused && !hovering) timer = window.setInterval(() => show(index + 1, false), INTERVAL_MS);
+    };
+
+    const onPrev = () => {
+      show(index - 1, true);
+      start();
+    };
+    const onNext = () => {
+      show(index + 1, true);
+      start();
+    };
+    const onPause = () => {
+      userPaused = !userPaused;
+      pause.textContent = userPaused ? 'Reanudar' : 'Pausar';
+      start();
+    };
+    const onEnter = () => {
+      hovering = true;
+      stop();
+    };
+    const onLeave = () => {
+      hovering = false;
+      start();
+    };
+    const onFocusOut = (event: FocusEvent) => {
+      if (!section.contains(event.relatedTarget as Node | null)) onLeave();
+    };
+
+    prev.addEventListener('click', onPrev);
+    next.addEventListener('click', onNext);
+    pause.addEventListener('click', onPause);
+    section.addEventListener('pointerenter', onEnter);
+    section.addEventListener('pointerleave', onLeave);
+    section.addEventListener('focusin', onEnter);
+    section.addEventListener('focusout', onFocusOut);
+
+    // Enter the stacked layout already in its final state, then enable the crossfade on the
+    // next frame, so inactive quotes never fade out on top of the active one.
+    show(0, false);
+    section.classList.add('is-enhanced');
+    const readyFrame = requestAnimationFrame(() => section.classList.add('is-ready'));
+    start();
+
+    return () => {
+      stop();
+      cancelAnimationFrame(readyFrame);
+      prev.removeEventListener('click', onPrev);
+      next.removeEventListener('click', onNext);
+      pause.removeEventListener('click', onPause);
+      section.removeEventListener('pointerenter', onEnter);
+      section.removeEventListener('pointerleave', onLeave);
+      section.removeEventListener('focusin', onEnter);
+      section.removeEventListener('focusout', onFocusOut);
+    };
+  });
+</script>
+
+<style>
+  .testimonials {
+    padding-block: var(--space-xl);
+  }
+
+  .testimonials__body {
+    display: grid;
+    gap: var(--space-l);
+    margin-top: var(--space-l);
+  }
+
+  .testimonials__slides {
+    display: grid;
+    gap: var(--space-l);
+  }
+
+  .testimonial {
+    display: grid;
+    align-content: start;
+    gap: var(--space-m);
+    margin: 0;
+  }
+
+  .testimonial__quote {
+    margin: 0;
+    max-width: 34ch;
+    font-family: var(--font-display-family);
+    font-size: var(--step-3);
+    font-weight: 500;
+    line-height: var(--leading-snug);
+    letter-spacing: var(--tracking-display);
+  }
+
+  .testimonial__quote p::before {
+    content: '«';
+  }
+
+  .testimonial__quote p::after {
+    content: '»';
+  }
+
+  .testimonial__author {
+    display: grid;
+    gap: var(--space-3xs);
+    font-size: var(--step--1);
+    color: var(--fg-muted);
+  }
+
+  .testimonial__name {
+    font-family: var(--font-mono-family);
+    font-size: var(--step--2);
+    letter-spacing: var(--tracking-label);
+    text-transform: uppercase;
+    color: var(--fg);
+  }
+
+  /* Enhanced (JS): stacked in one cell, crossfade. */
+  .is-enhanced .testimonials__slides {
+    gap: 0;
+  }
+
+  .is-enhanced .testimonial {
+    grid-area: 1 / 1;
+    opacity: 0;
+    visibility: hidden;
+  }
+
+  .is-enhanced .testimonial[data-active] {
+    opacity: 1;
+    visibility: visible;
+  }
+
+  /* Transitions only once the stacked state is in place (see script). */
+  .is-ready .testimonial {
+    transition:
+      opacity var(--duration-slow) var(--ease-in-out),
+      visibility 0s linear var(--duration-slow);
+  }
+
+  .is-ready .testimonial[data-active] {
+    transition:
+      opacity var(--duration-slow) var(--ease-in-out),
+      visibility 0s;
+  }
+
+  .testimonials__controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-s);
+    padding-top: var(--space-s);
+    border-top: var(--hairline) solid var(--line);
+  }
+
+  .testimonials__counter {
+    font-family: var(--font-mono-family);
+    font-size: var(--step--2);
+    letter-spacing: var(--tracking-label);
+    font-variant-numeric: tabular-nums;
+    color: var(--fg-muted);
+  }
+
+  .testimonials__buttons {
+    display: flex;
+    gap: var(--space-2xs);
+  }
+
+  .testimonials__button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    padding: 0 var(--space-xs);
+    border: var(--hairline) solid var(--line);
+    background: none;
+    color: inherit;
+    cursor: pointer;
+    font-family: var(--font-mono-family);
+    font-size: var(--step--1);
+    transition:
+      transform var(--duration-instant) var(--ease-out),
+      background-color var(--duration-fast) var(--ease-out),
+      color var(--duration-fast) var(--ease-out);
+  }
+
+  .testimonials__button--text {
+    font-size: var(--step--2);
+    letter-spacing: var(--tracking-label);
+    text-transform: uppercase;
+  }
+
+  .testimonials__button:active {
+    transform: scale(0.97);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .testimonials__button:hover {
+      background-color: var(--fg);
+      color: var(--bg);
+    }
+  }
+
+  @media (min-width: 64rem) {
+    .testimonials__body {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: var(--grid-gap);
+    }
+
+    .testimonials__slides {
+      grid-column: 4 / -1;
+    }
+
+    .testimonials__controls {
+      grid-column: 4 / -1;
+    }
+  }
+</style>

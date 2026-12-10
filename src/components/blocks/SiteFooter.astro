@@ -1,0 +1,251 @@
+---
+/**
+ * Closing CTA + footer (signature moment 5): giant magnetic "Hablemos" link (Motion spring,
+ * desktop only), email, socials, live local time of the studio, legal links and ©.
+ */
+import MagneticLink from '@/components/motion/MagneticLink.astro';
+import Rule from '@/components/ui/Rule.astro';
+import { contact, navigation, site } from '@/lib/site';
+
+const year = new Date().getFullYear();
+---
+
+<footer class="site-footer" data-surface="ink">
+  <div class="site-footer__cta page-x">
+    <p class="site-footer__kicker">¿Tienes un proyecto?</p>
+    <div class="site-footer__giant">
+      <MagneticLink href="/contacto">
+        Hablemos<span class="site-footer__arrow" aria-hidden="true">→</span>
+      </MagneticLink>
+    </div>
+  </div>
+
+  <div class="site-footer__grid page-x">
+    <div class="site-footer__col">
+      <h2 class="site-footer__label">Escríbenos</h2>
+      <a class="site-footer__mail" href={`mailto:${contact.email}`}>{contact.email}</a>
+    </div>
+
+    <div class="site-footer__col">
+      <h2 class="site-footer__label">Estudio</h2>
+      <p>
+        {contact.city}, {contact.country}
+      </p>
+      <p class="site-footer__time">
+        Hora local
+        <time data-local-time data-time-zone={contact.timeZone}>--:--</time>
+      </p>
+    </div>
+
+    <nav class="site-footer__col" aria-label="Redes sociales">
+      <h2 class="site-footer__label">Redes</h2>
+      <ul>
+        {
+          contact.social.map((item) => (
+            <li>
+              <a href={item.href} rel="noopener" target="_blank">
+                {item.label}
+                <span class="sr-only"> (se abre en una pestaña nueva)</span>
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </nav>
+
+    <nav class="site-footer__col" aria-label="Pie de página">
+      <h2 class="site-footer__label">Navegación</h2>
+      <ul>
+        {
+          navigation.map((item) => (
+            <li>
+              <a href={item.href}>{item.label}</a>
+            </li>
+          ))
+        }
+      </ul>
+    </nav>
+  </div>
+
+  <div class="page-x">
+    <Rule />
+    <div class="site-footer__bottom">
+      <p>© {year} {site.name}</p>
+      <ul class="site-footer__legal">
+        {
+          contact.legal.map((item) => (
+            <li>
+              <a href={item.href}>{item.label}</a>
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+  </div>
+</footer>
+
+<script>
+  import { onPage } from '@/lib/lifecycle';
+
+  onPage(() => {
+    const clock = document.querySelector<HTMLTimeElement>('[data-local-time]');
+    if (!clock) return;
+    let format: Intl.DateTimeFormat;
+    try {
+      format = new Intl.DateTimeFormat('es-ES', {
+        hour: '2-digit',
+        minute: '2-digit',
+        timeZone: clock.dataset.timeZone,
+        timeZoneName: 'short',
+      });
+    } catch {
+      return;
+    }
+    const tick = () => {
+      const now = new Date();
+      clock.textContent = format.format(now);
+      clock.dateTime = now.toISOString();
+    };
+    tick();
+    const timer = window.setInterval(tick, 15_000);
+    return () => window.clearInterval(timer);
+  });
+</script>
+
+<style>
+  .site-footer {
+    padding-top: var(--space-xl);
+    padding-bottom: var(--space-m);
+  }
+
+  .site-footer__kicker,
+  .site-footer__label {
+    font-family: var(--font-mono-family);
+    font-size: var(--step--2);
+    font-weight: 400;
+    letter-spacing: var(--tracking-label);
+    text-transform: uppercase;
+    color: var(--fg-muted);
+  }
+
+  .site-footer__giant {
+    margin-top: var(--space-s);
+    font-family: var(--font-display-family);
+    font-size: clamp(3.5rem, 16vw, 17rem);
+    font-weight: 700;
+    font-stretch: 105%;
+    line-height: 0.95;
+    letter-spacing: -0.035em;
+  }
+
+  .site-footer__giant :global(.magnetic) {
+    padding-block: 0.05em;
+  }
+
+  .site-footer__arrow {
+    font-size: 0.5em;
+    font-weight: 400;
+  }
+
+  .site-footer__grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-l) var(--grid-gap);
+    margin-block: var(--space-xl) var(--space-l);
+  }
+
+  .site-footer__col {
+    display: grid;
+    align-content: start;
+    gap: var(--space-2xs);
+  }
+
+  .site-footer__col:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .site-footer__col ul,
+  .site-footer__legal {
+    display: grid;
+    gap: var(--space-3xs);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .site-footer a {
+    color: inherit;
+    text-decoration-color: var(--line);
+    text-underline-offset: 0.3em;
+  }
+
+  .site-footer__col li a {
+    display: inline-block;
+    padding-block: 0.2rem;
+  }
+
+  .site-footer__mail {
+    font-family: var(--font-display-family);
+    font-size: var(--step-2);
+    font-weight: 500;
+    overflow-wrap: anywhere;
+  }
+
+  .site-footer__time {
+    font-family: var(--font-mono-family);
+    font-size: var(--step--2);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--fg-muted);
+  }
+
+  .site-footer__time time {
+    display: inline-block;
+    min-width: 9ch;
+    margin-left: 0.5em;
+    color: var(--fg);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .site-footer__bottom {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--space-s);
+    padding-top: var(--space-s);
+    font-family: var(--font-mono-family);
+    font-size: var(--step--2);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--fg-muted);
+  }
+
+  .site-footer__legal {
+    display: flex;
+    gap: var(--space-m);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .site-footer a {
+      transition: text-decoration-color var(--duration-fast) var(--ease-out);
+    }
+
+    .site-footer a:hover {
+      text-decoration-color: currentColor;
+    }
+  }
+
+  @media (min-width: 64rem) {
+    .site-footer__grid {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+    }
+
+    .site-footer__col {
+      grid-column: span 2;
+    }
+
+    .site-footer__col:first-child {
+      grid-column: 1 / span 6;
+    }
+  }
+</style>

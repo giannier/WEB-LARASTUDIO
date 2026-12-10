@@ -1,0 +1,275 @@
+---
+/**
+ * Home hero (signature moment 2): monumental wordmark that, on scroll, scales down and
+ * travels into the header logo slot (GSAP ScrollTrigger scrub). Positioning line, mono
+ * metadata and a diagonal-cut area reserved for the future showreel.
+ *
+ * Reduced motion and viewports < 48rem: no travel; the header logo is visible from the start.
+ * No JS: everything is static and visible.
+ */
+import Logo from '@/components/ui/Logo.astro';
+import { hero } from '@/data/home';
+import { slantedBar } from '@/lib/geometry';
+
+// Reel composition (viewBox 1600 x 900): parallel hairlines at the brand angle + one solid bar.
+const reelLines = Array.from({ length: 16 }, (_, index) => slantedBar(-700 + index * 150, 0, 900, 0));
+const reelBar = slantedBar(260, 0, 900, 150);
+---
+
+<section class="hero" data-surface="ink" data-hero aria-labelledby="hero-title">
+  <div class="hero__inner page-x">
+    <ul class="hero__meta" aria-label="Datos del estudio">
+      {hero.meta.map((item) => <li>{item.label}</li>)}
+    </ul>
+
+    <div class="hero__body">
+      <p class="hero__lede">{hero.positioning}</p>
+
+      {/* PLACEHOLDER: replace with the showreel video (muted, playsinline, poster) when delivered. */}
+      <div class="hero__reel" aria-hidden="true">
+        <svg class="hero__reel-art" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" focusable="false">
+          <g class="hero__reel-lines">
+            {reelLines.map((points) => <polyline points={points.split(' ').slice(0, 2).join(' ')} />)}
+          </g>
+          <polygon class="hero__reel-bar" points={reelBar} />
+        </svg>
+        <span class="hero__reel-label hero__reel-label--top">Showreel 2026</span>
+        <span class="hero__reel-label hero__reel-label--bottom">Próximamente</span>
+      </div>
+    </div>
+
+    <h1 id="hero-title" class="hero__title">
+      <span class="sr-only">LARA Studio &amp; Branding</span>
+      <span class="hero__wordmark" data-hero-wordmark>
+        <Logo title="" />
+      </span>
+    </h1>
+  </div>
+</section>
+
+<script>
+  import { onPage } from '@/lib/lifecycle';
+  import { gsap } from '@/lib/motion/gsap';
+
+  /** Document position from the offsetParent chain (ignores transforms, unlike getBoundingClientRect). */
+  function docOffset(element: HTMLElement): { x: number; y: number } {
+    let x = 0;
+    let y = 0;
+    let node: HTMLElement | null = element;
+    while (node) {
+      x += node.offsetLeft;
+      y += node.offsetTop;
+      node = node.offsetParent as HTMLElement | null;
+    }
+    return { x, y };
+  }
+
+  onPage(() => {
+    const hero = document.querySelector<HTMLElement>('[data-hero]');
+    const wordmark = hero?.querySelector<HTMLElement>('[data-hero-wordmark]');
+    const header = document.querySelector<HTMLElement>('[data-site-header]');
+    const slot = header?.querySelector<HTMLElement>('[data-header-logo]');
+    if (!hero || !wordmark || !header || !slot) return;
+
+    const mm = gsap.matchMedia();
+
+    // Small viewports skip the travel: it would cross the showreel; the header logo is shown instead.
+    mm.add('(min-width: 48rem) and (prefers-reduced-motion: no-preference)', () => {
+      // Scroll distance over which the wordmark travels into the header.
+      const travel = () => Math.max(window.innerHeight * 0.6, 1);
+      const setArrived = (arrived: boolean) => {
+        header.dataset.logo = arrived ? 'arrived' : 'pending';
+        hero.toggleAttribute('data-wordmark-arrived', arrived);
+      };
+
+      gsap.to(wordmark, {
+        x: () => docOffset(slot).x - docOffset(wordmark).x,
+        y: () => docOffset(slot).y - docOffset(wordmark).y + travel(),
+        scale: () => slot.offsetWidth / wordmark.offsetWidth,
+        transformOrigin: '0% 0%',
+        ease: 'none',
+        scrollTrigger: {
+          trigger: hero,
+          start: 'top top',
+          end: () => `+=${travel()}`,
+          scrub: true,
+          invalidateOnRefresh: true,
+          onUpdate: (self) => setArrived(self.progress >= 0.999),
+          onRefresh: (self) => setArrived(self.progress >= 0.999),
+        },
+      });
+
+      return () => {
+        delete header.dataset.logo;
+        hero.removeAttribute('data-wordmark-arrived');
+      };
+    });
+
+    return () => mm.revert();
+  });
+</script>
+
+<style>
+  .hero {
+    position: relative;
+    display: flex;
+    min-height: 100svh;
+    padding-top: calc(var(--header-height) + var(--space-s));
+    padding-bottom: var(--space-m);
+  }
+
+  .hero__inner {
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    gap: var(--space-l);
+    width: 100%;
+  }
+
+  .hero__meta {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--space-2xs) var(--space-m);
+    margin: 0;
+    padding: var(--space-xs) 0 0;
+    border-top: var(--hairline) solid var(--line);
+    list-style: none;
+    color: var(--fg-muted);
+    font-family: var(--font-mono-family);
+    font-size: var(--step--2);
+    letter-spacing: var(--tracking-label);
+    text-transform: uppercase;
+  }
+
+  .hero__body {
+    display: grid;
+    align-content: end;
+    gap: var(--space-l);
+    min-height: 0;
+  }
+
+  .hero__lede {
+    max-width: 22ch;
+    font-family: var(--font-display-family);
+    font-size: var(--step-3);
+    font-weight: 500;
+    line-height: var(--leading-snug);
+    letter-spacing: var(--tracking-display);
+  }
+
+  /* Two corners cut at the brand angle (run = rise * cot(52deg) = rise * 0.7813). */
+  .hero__reel {
+    --cut: clamp(3rem, 9vw, 8rem);
+    position: relative;
+    aspect-ratio: 16 / 9;
+    background-color: var(--graphite);
+    clip-path: polygon(
+      0 var(--cut),
+      calc(var(--cut) * 0.7813) 0,
+      100% 0,
+      100% calc(100% - var(--cut)),
+      calc(100% - var(--cut) * 0.7813) 100%,
+      0 100%
+    );
+  }
+
+  .hero__reel-art {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  .hero__reel-lines polyline {
+    fill: none;
+    stroke: var(--line-on-ink);
+    stroke-width: 2;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .hero__reel-bar {
+    fill: var(--paper);
+    animation: reel-bar-in var(--duration-slower) var(--ease-out) 200ms both;
+  }
+
+  :global(.is-preloading) .hero__reel-bar {
+    animation-play-state: paused;
+  }
+
+  @keyframes reel-bar-in {
+    from {
+      opacity: 0;
+      transform: translateX(-12%);
+    }
+  }
+
+  .hero__reel-label {
+    position: absolute;
+    font-family: var(--font-mono-family);
+    font-size: var(--step--2);
+    letter-spacing: var(--tracking-label);
+    text-transform: uppercase;
+    color: var(--stone);
+  }
+
+  .hero__reel-label--top {
+    top: var(--space-s);
+    right: var(--space-s);
+  }
+
+  .hero__reel-label--bottom {
+    bottom: var(--space-s);
+    left: var(--space-s);
+  }
+
+  .hero__title {
+    margin: 0;
+    line-height: 0;
+  }
+
+  .hero__wordmark {
+    position: relative;
+    z-index: calc(var(--z-header) + 1);
+    display: block;
+    transform-origin: 0 0;
+    will-change: transform;
+  }
+
+  .hero[data-wordmark-arrived] .hero__wordmark {
+    visibility: hidden;
+  }
+
+  @media (min-width: 48rem) {
+    .hero__body {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      align-content: stretch;
+      align-items: end;
+      gap: var(--grid-gap);
+    }
+
+    .hero__lede {
+      grid-column: 1 / span 5;
+    }
+
+    .hero__reel {
+      grid-column: 7 / -1;
+      align-self: stretch;
+      aspect-ratio: auto;
+      min-height: 12rem;
+      max-height: 28rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .hero__reel-bar {
+      animation: none;
+    }
+  }
+</style>
+
+<style is:global>
+  /* The traveling wordmark sits above the header; keep it out of the way of the mobile menu. */
+  html.menu-open [data-hero-wordmark] {
+    visibility: hidden;
+  }
+</style>

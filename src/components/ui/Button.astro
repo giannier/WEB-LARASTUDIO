@@ -1,0 +1,92 @@
+---
+/**
+ * Button / link-button atom.
+ * - Renders <a> when `href` is set, <button> otherwise.
+ * - Press feedback: scale(0.97) on :active (PLAN section 4.7).
+ * - Hover styles only on devices that actually hover (PLAN section 4.6).
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+type Variant = 'solid' | 'outline';
+
+type Props = {
+  variant?: Variant;
+  href?: string;
+  type?: 'button' | 'submit' | 'reset';
+  class?: string;
+} & Omit<HTMLAttributes<'button'>, 'type' | 'class'> &
+  Omit<HTMLAttributes<'a'>, 'href' | 'type' | 'class'>;
+
+const { variant = 'solid', href, type = 'button', class: className, ...rest } = Astro.props;
+const classes = ['button', `button--${variant}`, className];
+---
+
+{
+  href ? (
+    <a href={href} class:list={classes} {...rest}>
+      <slot />
+    </a>
+  ) : (
+    <button type={type} class:list={classes} {...rest}>
+      <slot />
+    </button>
+  )
+}
+
+<style>
+  .button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2xs);
+    min-height: 2.75rem; /* 44px touch target */
+    padding: 0 var(--space-m);
+    border: var(--hairline) solid var(--fg);
+    border-radius: 0;
+    font-family: var(--font-mono-family);
+    font-size: var(--step--2);
+    letter-spacing: var(--tracking-label);
+    text-transform: uppercase;
+    text-decoration: none;
+    cursor: pointer;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    transition:
+      transform var(--duration-instant) var(--ease-out),
+      background-color var(--duration-fast) var(--ease-out),
+      color var(--duration-fast) var(--ease-out);
+  }
+
+  .button--solid {
+    background-color: var(--fg);
+    color: var(--bg);
+  }
+
+  .button--outline {
+    background-color: transparent;
+    color: var(--fg);
+  }
+
+  .button:active {
+    transform: scale(0.97);
+  }
+
+  .button:disabled,
+  .button[aria-disabled='true'] {
+    opacity: 0.4;
+    cursor: not-allowed;
+    transform: none;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .button--solid:hover {
+      background-color: transparent;
+      color: var(--fg);
+    }
+
+    .button--outline:hover {
+      background-color: var(--fg);
+      color: var(--bg);
+    }
+  }
+</style>

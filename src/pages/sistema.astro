@@ -1,0 +1,155 @@
+---
+/**
+ * INTERNAL: design-system reference page (phase F1). noindex and excluded from the sitemap
+ * (astro.config.mjs). Kept as a living reference for tokens, type and base components.
+ */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import Logo from '@/components/ui/Logo.astro';
+import Rule from '@/components/ui/Rule.astro';
+import Label from '@/components/ui/Label.astro';
+import Button from '@/components/ui/Button.astro';
+
+const typeScale = [
+  { token: '--step-5', className: 'text-step-5 font-display', sample: 'Marcas con criterio' },
+  { token: '--step-4', className: 'text-step-4 font-display', sample: 'Estrategia e identidad' },
+  { token: '--step-3', className: 'text-step-3 font-display', sample: 'Sistemas que perduran' },
+  { token: '--step-2', className: 'text-step-2 font-display', sample: 'Diseño con precisión' },
+  { token: '--step-1', className: 'text-step-1', sample: 'Texto destacado para introducciones breves.' },
+  {
+    token: '--step-0',
+    className: 'text-step-0',
+    sample: 'Texto de cuerpo. Acompañamos a empresas que necesitan ordenar su marca y comunicarla con claridad.',
+  },
+  { token: '--step--1', className: 'text-step--1', sample: 'Texto secundario y notas al pie.' },
+];
+
+const swatches = [
+  { name: 'Ink', token: '--ink', value: '#0A0A0A', note: 'Fondo oscuro / texto principal' },
+  { name: 'Paper', token: '--paper', value: '#F3F1EC', note: 'Fondo claro' },
+  { name: 'Graphite', token: '--graphite', value: '#1C1C1C', note: 'Superficies sobre negro' },
+  { name: 'Stone', token: '--stone', value: '#8A8780', note: 'Secundario sobre negro (5.52:1). Sobre papel solo texto grande (3.18:1)' },
+  { name: 'Stone strong', token: '--stone-strong', value: '#68655F', note: 'Secundario sobre papel (5.15:1)' },
+];
+---
+
+<BaseLayout title="Sistema de diseño" noindex surface="ink">
+  <section data-surface="ink" class="page-x pb-xl pt-[calc(var(--header-height)+var(--space-xl))]" aria-labelledby="ds-title">
+    <div class="flex items-center justify-between gap-s">
+      <Label muted>Sistema de diseño / v0.1</Label>
+      <Label muted>Vista provisional</Label>
+    </div>
+    <Rule class="mt-s" />
+    <h1 id="ds-title" class="sr-only">LARA Studio &amp; Branding — sistema de diseño</h1>
+    <div class="mt-xl max-w-[90rem]">
+      <Logo variant="wordmark" />
+    </div>
+    <div class="mt-l max-w-[40rem]">
+      <Logo variant="lockup" title="" />
+    </div>
+    <p class="mt-l max-w-[36rem] text-step-1 text-fg-muted">
+      Página interna de referencia para revisar tokens, tipografía y componentes base.
+    </p>
+  </section>
+
+  <section data-surface="paper" class="page-x py-xl" aria-labelledby="type-title">
+    <div class="flex items-baseline justify-between gap-s">
+      <h2 id="type-title" class="text-step-2">Escala tipográfica</h2>
+      <Label muted>01 / 04</Label>
+    </div>
+    <Rule class="mt-s" />
+    <ul class="list-none p-0">
+      {
+        typeScale.map((item) => (
+          <li class="grid gap-2xs border-b border-line py-m md:grid-cols-[10rem_1fr] md:gap-m">
+            <Label muted>{item.token}</Label>
+            <p class={`${item.className} leading-tight`}>{item.sample}</p>
+          </li>
+        ))
+      }
+    </ul>
+    <div class="mt-l">
+      <Label muted>Display / Archivo ancho variable</Label>
+      <p class="display-sample font-display text-display leading-[0.85]" aria-hidden="true">LARA</p>
+    </div>
+  </section>
+
+  <section data-surface="ink" class="page-x py-xl" aria-labelledby="color-title">
+    <div class="flex items-baseline justify-between gap-s">
+      <h2 id="color-title" class="text-step-2">Color</h2>
+      <Label muted>02 / 04</Label>
+    </div>
+    <Rule class="mt-s" />
+    <ul class="mt-m grid list-none grid-cols-1 gap-gutter p-0 sm:grid-cols-2 lg:grid-cols-5">
+      {
+        swatches.map((swatch) => (
+          <li class="flex flex-col gap-2xs">
+            <span
+              class="block aspect-[4/3] border border-line"
+              style={`background-color: var(${swatch.token});`}
+              aria-hidden="true"
+            />
+            <span class="font-display text-step-1">{swatch.name}</span>
+            <Label muted>
+              {swatch.token} · {swatch.value}
+            </Label>
+            <span class="text-step--1 text-fg-muted">{swatch.note}</span>
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+
+  <section data-surface="paper" class="page-x py-xl" aria-labelledby="rules-title">
+    <div class="flex items-baseline justify-between gap-s">
+      <h2 id="rules-title" class="text-step-2">Filetes y etiquetas</h2>
+      <Label muted>03 / 04</Label>
+    </div>
+    <Rule class="mt-s" />
+    <div class="mt-m grid gap-m md:grid-cols-[1fr_auto_1fr]">
+      <div class="flex flex-col gap-s">
+        <Label>Filete sutil</Label>
+        <Rule />
+        <Label>Filete fuerte</Label>
+        <Rule strong />
+      </div>
+      <Rule orientation="vertical" class="hidden md:block" />
+      <dl class="grid grid-cols-[auto_1fr] gap-x-m gap-y-2xs">
+        <dt><Label muted>Cliente</Label></dt>
+        <dd class="text-step--1">Cliente de ejemplo</dd>
+        <dt><Label muted>Año</Label></dt>
+        <dd class="text-step--1">2026</dd>
+        <dt><Label muted>Disciplinas</Label></dt>
+        <dd class="text-step--1">Estrategia, Identidad</dd>
+      </dl>
+    </div>
+  </section>
+
+  <section data-surface="ink" class="page-x py-xl" aria-labelledby="buttons-title">
+    <div class="flex items-baseline justify-between gap-s">
+      <h2 id="buttons-title" class="text-step-2">Botones</h2>
+      <Label muted>04 / 04</Label>
+    </div>
+    <Rule class="mt-s" />
+    <div class="mt-m flex flex-wrap gap-s">
+      <Button href="/trabajo">Ver trabajo</Button>
+      <Button variant="outline" href="/trabajo">Índice de casos</Button>
+      <Button variant="outline" disabled>Desactivado</Button>
+    </div>
+  </section>
+
+  <section data-surface="paper" class="page-x py-l">
+    <div class="flex flex-wrap gap-s">
+      <Button href="/trabajo">Ver trabajo</Button>
+      <Button variant="outline" href="/trabajo">Índice de casos</Button>
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  /* Showcases the wdth axis: widest setting echoes the expanded wordmark. */
+  .display-sample {
+    font-stretch: 125%;
+    font-weight: 700;
+    letter-spacing: var(--tracking-display);
+  }
+</style>

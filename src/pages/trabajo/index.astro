@@ -1,0 +1,69 @@
+---
+import { Image } from 'astro:assets';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import Label from '@/components/ui/Label.astro';
+import Rule from '@/components/ui/Rule.astro';
+import CaseCover from '@/components/blocks/CaseCover.astro';
+import { getWork } from '@/lib/work';
+
+const cases = await getWork();
+const total = String(cases.length).padStart(2, '0');
+---
+
+<BaseLayout title="Trabajo" description="Proyectos de estrategia, identidad y branding de LARA Studio.">
+  <section data-surface="paper" class="page-x pb-xl pt-[calc(var(--header-height)+var(--space-xl))]" aria-labelledby="work-title">
+    <div class="flex items-baseline justify-between gap-s">
+      <h1 id="work-title" class="font-display text-step-5 leading-[0.95]">Trabajo</h1>
+      <Label muted>{total} casos</Label>
+    </div>
+    <Rule class="mt-m" />
+
+    {
+      cases.length === 0 ? (
+        <p class="mt-l text-step-1 text-fg-muted">Estamos preparando los primeros casos. Vuelve pronto.</p>
+      ) : (
+        <ol class="list-none p-0">
+          {cases.map((entry, index) => (
+            <li class="border-b border-line">
+              <a href={`/trabajo/${entry.id}/`} class="case-row grid gap-s py-m md:grid-cols-[4rem_1fr_16rem] md:gap-m">
+                <Label muted>{String(index + 1).padStart(2, '0')}</Label>
+                <div>
+                  <h2 class="text-step-3">{entry.data.title}</h2>
+                  <p class="mt-2xs max-w-[40rem] text-step--1 text-fg-muted">{entry.data.summary}</p>
+                </div>
+                {entry.data.cover ? (
+                  <Image
+                    src={entry.data.cover}
+                    alt={entry.data.coverAlt}
+                    widths={[320, 640]}
+                    sizes="(min-width: 48rem) 16rem, 100vw"
+                    class="aspect-[16/10] h-auto w-full object-cover"
+                  />
+                ) : (
+                  entry.data.coverArt && <CaseCover art={entry.data.coverArt} placeholder={entry.data.placeholder} />
+                )}
+              </a>
+            </li>
+          ))}
+        </ol>
+      )
+    }
+  </section>
+</BaseLayout>
+
+<style>
+  .case-row {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .case-row h2 {
+      transition: opacity var(--duration-fast) var(--ease-out);
+    }
+
+    .case-row:hover h2 {
+      opacity: 0.6;
+    }
+  }
+</style>

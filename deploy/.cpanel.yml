@@ -1,0 +1,13 @@
+# cPanel Git Version Control deployment for the `production` branch.
+# This file is copied into the root of the build output by CI (.github/workflows/deploy.yml);
+# it is never edited on the server. cPanel runs these tasks on "Deploy HEAD Commit".
+#
+# TODO: replace CPANEL_USER with the real cPanel account name before the first deploy.
+---
+deployment:
+  tasks:
+    - export DEPLOYPATH=/home/CPANEL_USER/public_html/
+    # Copy everything, including dotfiles such as .htaccess, except repo metadata.
+    # Files removed from the build are NOT deleted on the server (no --delete) so that
+    # anything else living in public_html (e.g. .well-known) is left untouched.
+    - if command -v rsync >/dev/null 2>&1; then rsync -a --exclude='.git' --exclude='.cpanel.yml' ./ "$DEPLOYPATH"; else for f in * .[!.]* ..?*; do [ -e "$f" ] || continue; case "$f" in .git|.cpanel.yml) continue;; esac; /bin/cp -R "$f" "$DEPLOYPATH"; done; fi

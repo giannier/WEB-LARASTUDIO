@@ -1,0 +1,66 @@
+---
+/**
+ * Section heading row: mono h2 + index ("03 / 09") + optional note, over a hairline rule.
+ * Keeps every home section on the same editorial structure (PLAN 3.3).
+ */
+import Rule from './Rule.astro';
+
+interface Props {
+  id: string;
+  title: string;
+  index?: string;
+  /** Small muted note, e.g. "Contenido de ejemplo" while data is placeholder. */
+  note?: string;
+  class?: string;
+}
+
+const { id, title, index, note, class: className } = Astro.props;
+---
+
+<div class:list={['section-head', className]}>
+  <div class="section-head__row">
+    <h2 id={id} class="section-head__title">{title}</h2>
+    <div class="section-head__aside">
+      {note && <span class="section-head__note">{note}</span>}
+      {index && <span aria-hidden="true">{index}</span>}
+    </div>
+  </div>
+  <Rule class="section-head__rule" />
+</div>
+
+<style>
+  .section-head__row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-s);
+  }
+
+  .section-head__title,
+  .section-head__aside {
+    font-family: var(--font-mono-family);
+    font-size: var(--step--2);
+    font-weight: 400;
+    line-height: 1.2;
+    letter-spacing: var(--tracking-label);
+    text-transform: uppercase;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .section-head__aside {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--space-s);
+    color: var(--fg-muted);
+  }
+
+  .section-head__note {
+    padding: 0.2em 0.5em;
+    border: var(--hairline) solid var(--line);
+  }
+
+  .section-head :global(.section-head__rule) {
+    margin-top: var(--space-xs);
+  }
+</style>

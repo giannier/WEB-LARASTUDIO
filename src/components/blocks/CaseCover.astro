@@ -1,0 +1,231 @@
+---
+/**
+ * Generated typographic cover for a case (stand-in for real photography).
+ *
+ * Composition: the fictional brand's name set in a distinctive way, a geometric mark built
+ * on the brand diagonal (--brand-angle), hairline rules and a mono caption. The case accent
+ * color appears ONLY inside the cover. Sizes use container query units so the composition
+ * holds at any aspect ratio (the parent may override `aspect-ratio`).
+ *
+ * Decorative by default (aria-hidden). Pass `alt` when the cover stands alone as an image.
+ */
+import type { CoverArt } from '@/content.config';
+import { brandCot, slantRun, slantedBar } from '@/lib/geometry';
+
+interface Props {
+  art: CoverArt;
+  /** Shows the visible "PLACEHOLDER" tag. */
+  placeholder?: boolean;
+  alt?: string;
+  class?: string;
+}
+
+const { art, placeholder = false, alt, class: className } = Astro.props;
+
+const fgColor = art.ground === 'ink' ? 'var(--paper)' : art.ground === 'paper' ? 'var(--ink)' : `var(--${art.onAccent})`;
+const bgColor = art.ground === 'accent' ? art.accent : `var(--${art.ground})`;
+const markColor = art.ground === 'accent' ? fgColor : art.accent;
+
+/* ---------- Name typesetting: size the longest line to the container width ---------- */
+const lines = art.typeset === 'stacked' ? art.name.split(' ') : [art.name];
+const longest = Math.max(...lines.map((line) => line.length));
+const glyphWidth = { wide: 0.98, stacked: 0.8, mono: 0.62, condensed: 0.46 }[art.typeset];
+const sizeCap = { wide: 21, stacked: 15, mono: 12, condensed: 19 }[art.typeset];
+const nameSize = Math.min(sizeCap, 84 / (longest * glyphWidth)).toFixed(2);
+
+/* ---------- Geometric mark (each built on the brand diagonal) ---------- */
+type Shape = { kind: 'polygon'; points: string; tone: 'mark' | 'fg' } | { kind: 'path'; d: string; tone: 'mark' | 'fg' };
+let viewBox = '0 0 100 100';
+let shapes: Shape[] = [];
+let frame = false;
+
+switch (art.mark) {
+  case 'stripes': {
+    viewBox = '0 0 150 100';
+    shapes = [30, 50, 70, 90].map((height, index) => ({
+      kind: 'polygon',
+      points: slantedBar(index * 22, 100 - height, 100, 12),
+      tone: 'mark',
+    }));
+    break;
+  }
+  case 'cut-circle': {
+    // Disc split along a brand-angle diameter; halves pulled apart along the normal.
+    const r = 44;
+    const angle = Math.atan(1 / brandCot);
+    const dir = [Math.cos(angle), -Math.sin(angle)];
+    const normal = [-dir[1], dir[0]];
+    const gap = 3;
+    const half = (sign: 1 | -1) => {
+      const cx = 50 + normal[0] * gap * sign;
+      const cy = 50 + normal[1] * gap * sign;
+      const p1 = [cx + dir[0] * r, cy + dir[1] * r].map((n) => n.toFixed(2));
+      const p2 = [cx - dir[0] * r, cy - dir[1] * r].map((n) => n.toFixed(2));
+      const sweep = sign === 1 ? 1 : 0;
+      return `M ${p1[0]} ${p1[1]} A ${r} ${r} 0 0 ${sweep} ${p2[0]} ${p2[1]} Z`;
+    };
+    shapes = [
+      { kind: 'path', d: half(1), tone: 'mark' },
+      { kind: 'path', d: half(-1), tone: 'mark' },
+    ];
+    break;
+  }
+  case 'frame': {
+    viewBox = '0 0 120 100';
+    frame = true;
+    shapes = [{ kind: 'polygon', points: slantedBar(14, 0, 100, 18), tone: 'mark' }];
+    break;
+  }
+  case 'wedge': {
+    const run = slantRun(100).toFixed(2);
+    viewBox = `0 0 ${run} 100`;
+    shapes = [{ kind: 'polygon', points: `0,100 ${run},0 ${run},100`, tone: 'mark' }];
+    break;
+  }
+  case 'cross': {
+    const run = slantRun(100);
+    const x = 50 - run / 2 - 10;
+    shapes = [
+      { kind: 'polygon', points: '0,40 100,40 100,60 0,60', tone: 'mark' },
+      { kind: 'polygon', points: slantedBar(x, 0, 100, 20), tone: 'mark' },
+    ];
+    break;
+  }
+  case 'arch': {
+    // Λ: the brand "A" without its crossbar.
+    const run = slantRun(100);
+    const width = 18;
+    const total = 2 * run + width;
+    viewBox = `0 0 ${total.toFixed(2)} 100`;
+    const mirror = (points: string) =>
+      points
+        .split(' ')
+        .map((pair) => {
+          const [px, py] = pair.split(',').map(Number);
+          return `${(total - px).toFixed(2)},${py}`;
+        })
+        .join(' ');
+    const left = slantedBar(0, 0, 100, width);
+    shapes = [
+      { kind: 'polygon', points: left, tone: 'mark' },
+      { kind: 'polygon', points: mirror(left), tone: 'mark' },
+    ];
+    break;
+  }
+}
+
+const decorative = !alt;
+---
+
+<div
+  class:list={['cover', `cover--${art.typeset}`, className]}
+  style={`--cover-bg: ${bgColor}; --cover-fg: ${fgColor}; --cover-mark: ${markColor}; --cover-name-size: ${nameSize}cqi;`}
+  role={decorative ? undefined : 'img'}
+  aria-label={decorative ? undefined : alt}
+  aria-hidden={decorative ? 'true' : undefined}
+>
+  <div class="cover__top">
+    <span class="cover__caption">{art.caption}</span>
+    {placeholder && <span class="cover__tag">Placeholder</span>}
+  </div>
+  <svg class="cover__mark" viewBox={viewBox} preserveAspectRatio="xMaxYMin meet" focusable="false">
+    {frame && <rect x="10" y="10" width="80" height="80" fill="none" stroke="var(--cover-fg)" stroke-width="2.5" />}
+    {
+      shapes.map((shape) =>
+        shape.kind === 'polygon' ? (
+          <polygon points={shape.points} fill={shape.tone === 'mark' ? 'var(--cover-mark)' : 'var(--cover-fg)'} />
+        ) : (
+          <path d={shape.d} fill={shape.tone === 'mark' ? 'var(--cover-mark)' : 'var(--cover-fg)'} />
+        ),
+      )
+    }
+  </svg>
+  <p class="cover__name">
+    {lines.map((line) => <span>{line}</span>)}
+  </p>
+</div>
+
+<style>
+  .cover {
+    position: relative;
+    container-type: inline-size;
+    aspect-ratio: 16 / 10;
+    overflow: hidden;
+    background-color: var(--cover-bg);
+    color: var(--cover-fg);
+  }
+
+  .cover__top {
+    position: absolute;
+    inset: 4.5cqi 4.5cqi auto;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 2cqi;
+    padding-bottom: 2cqi;
+    border-bottom: var(--hairline) solid color-mix(in srgb, var(--cover-fg) 22%, transparent);
+  }
+
+  .cover__caption,
+  .cover__tag {
+    font-family: var(--font-mono-family);
+    font-size: max(0.5625rem, 1.45cqi);
+    line-height: 1.2;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  .cover__tag {
+    flex-shrink: 0;
+    padding: 0.35em 0.6em;
+    border: var(--hairline) solid currentColor;
+  }
+
+  .cover__mark {
+    position: absolute;
+    top: 14cqi;
+    right: 4.5cqi;
+    width: 34cqi;
+    height: 24cqi;
+  }
+
+  .cover__name {
+    position: absolute;
+    left: 4.5cqi;
+    right: 4.5cqi;
+    bottom: 3.5cqi;
+    display: flex;
+    flex-direction: column;
+    font-family: var(--font-display-family);
+    font-size: var(--cover-name-size);
+    line-height: 0.86;
+    white-space: nowrap;
+  }
+
+  .cover--wide .cover__name {
+    font-stretch: 125%;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    text-transform: uppercase;
+  }
+
+  .cover--stacked .cover__name {
+    font-stretch: 80%;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    text-transform: uppercase;
+  }
+
+  .cover--mono .cover__name {
+    font-family: var(--font-mono-family);
+    font-weight: 500;
+    letter-spacing: -0.05em;
+  }
+
+  .cover--condensed .cover__name {
+    font-stretch: 62%;
+    font-weight: 300;
+    letter-spacing: 0;
+    text-transform: uppercase;
+  }
+</style>

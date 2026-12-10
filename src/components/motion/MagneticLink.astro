@@ -1,0 +1,77 @@
+---
+/**
+ * Giant magnetic link (signature moment 5): the text drifts toward the cursor with a
+ * spring (Motion springValue) and settles back on leave.
+ * A plain link without JS, on touch devices and under prefers-reduced-motion.
+ */
+interface Props {
+  href: string;
+  /** Fraction of the cursor offset applied to the text, "x y". */
+  strength?: [number, number];
+  class?: string;
+}
+
+const { href, strength = [0.12, 0.3], class: className } = Astro.props;
+---
+
+<a href={href} class:list={['magnetic', className]} data-magnetic={strength.join(' ')}>
+  <span class="magnetic__inner" data-magnetic-inner><slot /></span>
+</a>
+
+<script>
+  import { onPage, type Cleanup } from '@/lib/lifecycle';
+  import { createSpring2D } from '@/lib/motion/spring';
+
+  const QUERY = '(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)';
+
+  onPage(() => {
+    if (!window.matchMedia(QUERY).matches) return;
+    const cleanups: Cleanup[] = [];
+
+    document.querySelectorAll<HTMLAnchorElement>('[data-magnetic]').forEach((link) => {
+      const inner = link.querySelector<HTMLElement>('[data-magnetic-inner]');
+      if (!inner) return;
+      const [sx = 0.12, sy = 0.3] = (link.dataset.magnetic ?? '').split(' ').map(Number);
+      const spring = createSpring2D({ stiffness: 180, damping: 16, mass: 0.6 }, (x, y) => {
+        inner.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+      });
+
+      const onMove = (event: PointerEvent) => {
+        const rect = link.getBoundingClientRect();
+        spring.set((event.clientX - (rect.left + rect.width / 2)) * sx, (event.clientY - (rect.top + rect.height / 2)) * sy);
+      };
+      const onLeave = () => spring.set(0, 0);
+
+      link.addEventListener('pointermove', onMove);
+      link.addEventListener('pointerleave', onLeave);
+      cleanups.push(() => {
+        spring.destroy();
+        link.removeEventListener('pointermove', onMove);
+        link.removeEventListener('pointerleave', onLeave);
+        inner.style.removeProperty('transform');
+      });
+    });
+
+    return () => cleanups.forEach((cleanup) => cleanup());
+  });
+</script>
+
+<style>
+  .magnetic {
+    display: inline-block;
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .magnetic__inner {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.15em;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .magnetic__inner {
+      will-change: transform;
+    }
+  }
+</style>

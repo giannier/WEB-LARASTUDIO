@@ -1,0 +1,105 @@
+---
+import { ClientRouter } from 'astro:transitions';
+import { site } from '@/lib/site';
+import SiteHeader from '@/components/blocks/SiteHeader.astro';
+import SiteFooter from '@/components/blocks/SiteFooter.astro';
+import PageCurtain from '@/components/blocks/PageCurtain.astro';
+import '@/styles/global.css';
+
+interface Props {
+  title?: string;
+  description?: string;
+  /** Absolute or root-relative path to a 1200x630 OG image. */
+  ogImage?: string;
+  ogType?: 'website' | 'article';
+  noindex?: boolean;
+  /** Initial surface of the <body>: alternating ink/paper sections set their own. */
+  surface?: 'paper' | 'ink';
+  /** Header color before JS reads the first section (defaults to `surface`). */
+  headerTheme?: 'paper' | 'ink';
+  /** Home only: header logo waits for the hero wordmark to land in its slot. */
+  awaitHeroLogo?: boolean;
+}
+
+const {
+  title,
+  description = site.description,
+  ogImage,
+  ogType = 'website',
+  noindex = false,
+  surface = 'paper',
+  headerTheme = surface,
+  awaitHeroLogo = false,
+} = Astro.props;
+
+const pageTitle = title ? `${title} — ${site.name}` : site.name;
+const canonical = new URL(Astro.url.pathname, Astro.site);
+const ogImageUrl = ogImage ? new URL(ogImage, Astro.site).href : undefined;
+---
+
+<!doctype html>
+<html lang={site.locale} class="no-js" transition:animate="none">
+  <head>
+    <meta charset="utf-8" />
+    <script is:inline>
+      document.documentElement.classList.replace('no-js', 'js');
+    </script>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{pageTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    {noindex && <meta name="robots" content="noindex" />}
+    <meta name="theme-color" content="#0A0A0A" />
+    <meta name="generator" content={Astro.generator} />
+    <link rel="sitemap" href="/sitemap-index.xml" />
+    {/* TODO: add favicon set once the official SVG mark is delivered. */}
+
+    {/* Only the display face is preloaded; body and mono load on demand with swap. */}
+    <link
+      rel="preload"
+      href="/fonts/archivo-latin-wdth-normal.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+
+    <meta property="og:site_name" content={site.name} />
+    <meta property="og:locale" content={site.ogLocale} />
+    <meta property="og:type" content={ogType} />
+    <meta property="og:title" content={pageTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    {ogImageUrl && <meta property="og:image" content={ogImageUrl} />}
+    <meta name="twitter:card" content={ogImageUrl ? 'summary_large_image' : 'summary'} />
+
+    <ClientRouter />
+  </head>
+  <body data-surface={surface}>
+    <slot name="preloader" />
+    <a class="skip-link" href="#main">Saltar al contenido</a>
+    <SiteHeader theme={headerTheme} awaitHero={awaitHeroLogo} />
+    <main id="main" tabindex="-1">
+      <slot />
+    </main>
+    <SiteFooter />
+    <PageCurtain />
+
+    <script>
+      import { startSmoothScroll, stopSmoothScroll } from '@/lib/motion/smooth-scroll';
+
+      const root = document.documentElement;
+      document.addEventListener('astro:page-load', () => {
+        startSmoothScroll();
+        try {
+          // Any page counts as the session's first visit (see Preloader.astro).
+          sessionStorage.setItem('lara:visited', '1');
+        } catch {
+          /* storage unavailable */
+        }
+      });
+      document.addEventListener('astro:before-swap', () => stopSmoothScroll());
+      // <html> attributes are replaced on navigation: restore the JS flag.
+      document.addEventListener('astro:after-swap', () => root.classList.replace('no-js', 'js'));
+    </script>
+  </body>
+</html>

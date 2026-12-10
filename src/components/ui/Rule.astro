@@ -1,0 +1,43 @@
+---
+/**
+ * Hairline rule (1px) — the visible structure of the grid.
+ * Uses the current surface's --line color so it adapts to ink/paper sections.
+ */
+interface Props {
+  orientation?: 'horizontal' | 'vertical';
+  /** Use the full foreground color instead of the subtle line color. */
+  strong?: boolean;
+  class?: string;
+}
+
+const { orientation = 'horizontal', strong = false, class: className } = Astro.props;
+---
+
+<hr
+  class:list={['rule', `rule--${orientation}`, { 'rule--strong': strong }, className]}
+  aria-orientation={orientation}
+/>
+
+<style>
+  .rule {
+    border: 0;
+    margin: 0;
+    flex-shrink: 0;
+    background-color: var(--line);
+  }
+
+  .rule--horizontal {
+    width: 100%;
+    height: var(--hairline);
+  }
+
+  .rule--vertical {
+    width: var(--hairline);
+    height: auto;
+    align-self: stretch;
+  }
+
+  .rule--strong {
+    background-color: var(--fg);
+  }
+</style>

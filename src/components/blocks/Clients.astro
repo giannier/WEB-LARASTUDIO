@@ -1,0 +1,190 @@
+---
+/**
+ * Clients: slow marquee of monochrome typographic wordmarks.
+ * - CSS-only loop (transform), duplicated set is aria-hidden.
+ * - Pauses on hover / focus and with an explicit pause button (WCAG 2.2.2).
+ * - Reduced motion: static wrapped list, no duplicate, no button.
+ */
+import SectionHead from '@/components/ui/SectionHead.astro';
+import { clients, hasPlaceholders } from '@/data/home';
+
+interface Props {
+  index: string;
+}
+
+const { index } = Astro.props;
+---
+
+<section class="clients" data-surface="paper" aria-labelledby="clients-title" data-clients>
+  <div class="page-x">
+    <SectionHead id="clients-title" title="Clientes" index={index} note={hasPlaceholders(clients) ? 'Marcas de ejemplo' : undefined} />
+  </div>
+
+  <div class="marquee" data-marquee>
+    <div class="marquee__track">
+      {
+        [false, true].map((duplicate) => (
+          <ul class="marquee__group" aria-hidden={duplicate ? 'true' : undefined} data-duplicate={duplicate ? '' : undefined}>
+            {clients.map((client) => (
+              <li class:list={['wordmark', `wordmark--${client.style}`]}>{client.name}</li>
+            ))}
+          </ul>
+        ))
+      }
+    </div>
+  </div>
+
+  <div class="clients__controls page-x">
+    <button type="button" class="marquee__toggle" data-marquee-toggle>Pausar</button>
+  </div>
+</section>
+
+<script>
+  import { onPage } from '@/lib/lifecycle';
+
+  onPage(() => {
+    const section = document.querySelector<HTMLElement>('[data-clients]');
+    const marquee = section?.querySelector<HTMLElement>('[data-marquee]');
+    const toggle = section?.querySelector<HTMLButtonElement>('[data-marquee-toggle]');
+    if (!marquee || !toggle) return;
+
+    const onClick = () => {
+      const paused = marquee.toggleAttribute('data-paused');
+      toggle.textContent = paused ? 'Reanudar' : 'Pausar';
+    };
+    toggle.addEventListener('click', onClick);
+    return () => toggle.removeEventListener('click', onClick);
+  });
+</script>
+
+<style>
+  .clients {
+    padding-block: var(--space-xl);
+    overflow: hidden;
+  }
+
+  .marquee {
+    margin-top: var(--space-l);
+    overflow: hidden;
+  }
+
+  .marquee__track {
+    display: flex;
+    width: max-content;
+    animation: marquee 60s linear infinite;
+  }
+
+  .marquee:hover .marquee__track,
+  .marquee:focus-within .marquee__track,
+  .marquee[data-paused] .marquee__track {
+    animation-play-state: paused;
+  }
+
+  @keyframes marquee {
+    to {
+      transform: translateX(-50%);
+    }
+  }
+
+  .marquee__group {
+    display: flex;
+    align-items: center;
+    gap: var(--space-xl);
+    margin: 0;
+    padding: 0 var(--space-xl) 0 0;
+    list-style: none;
+  }
+
+  .wordmark {
+    flex-shrink: 0;
+    font-family: var(--font-display-family);
+    font-size: var(--step-3);
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  .wordmark--wide {
+    font-stretch: 125%;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: -0.03em;
+  }
+
+  .wordmark--condensed {
+    font-stretch: 62%;
+    font-weight: 600;
+    text-transform: uppercase;
+  }
+
+  .wordmark--mono {
+    font-family: var(--font-mono-family);
+    font-weight: 500;
+    letter-spacing: -0.05em;
+  }
+
+  .wordmark--heavy {
+    font-weight: 900;
+    letter-spacing: -0.04em;
+  }
+
+  .wordmark--light {
+    font-weight: 300;
+    font-stretch: 90%;
+  }
+
+  .wordmark--spaced {
+    font-size: var(--step-1);
+    font-weight: 500;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+  }
+
+  .clients__controls {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: var(--space-m);
+  }
+
+  .marquee__toggle {
+    display: none;
+    min-height: 2.75rem;
+    padding: 0 var(--space-s);
+    border: var(--hairline) solid var(--line);
+    background: none;
+    color: inherit;
+    cursor: pointer;
+    font-family: var(--font-mono-family);
+    font-size: var(--step--2);
+    letter-spacing: var(--tracking-label);
+    text-transform: uppercase;
+    transition: transform var(--duration-instant) var(--ease-out);
+  }
+
+  :global(.js) .marquee__toggle {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .marquee__toggle:active {
+    transform: scale(0.97);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .marquee__track {
+      width: auto;
+      animation: none;
+      padding-inline: var(--page-margin);
+    }
+
+    .marquee__group {
+      flex-wrap: wrap;
+      gap: var(--space-m) var(--space-l);
+      padding: 0;
+    }
+
+    .marquee__group[data-duplicate],
+    :global(.js) .marquee__toggle {
+      display: none;
+    }
+  }
+</style>

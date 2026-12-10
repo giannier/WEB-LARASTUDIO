@@ -1,0 +1,36 @@
+---
+/**
+ * Home (PLAN 5.1). Sections alternate ink / paper; the header adapts to each one.
+ * Header (2) and CTA + footer (10) come from BaseLayout. Example content: see
+ * src/data/home.ts and src/content/work/*.mdx (all flagged as placeholders).
+ */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import Preloader from '@/components/blocks/Preloader.astro';
+import Hero from '@/components/blocks/Hero.astro';
+import Manifesto from '@/components/blocks/Manifesto.astro';
+import SelectedWork from '@/components/blocks/SelectedWork.astro';
+import Capabilities from '@/components/blocks/Capabilities.astro';
+import ProofOfScale from '@/components/blocks/ProofOfScale.astro';
+import Clients from '@/components/blocks/Clients.astro';
+import Process from '@/components/blocks/Process.astro';
+import Testimonials from '@/components/blocks/Testimonials.astro';
+import CaseCursor from '@/components/motion/CaseCursor.astro';
+
+const SECTIONS = 7;
+const index = (n: number) => `${String(n).padStart(2, '0')} / ${String(SECTIONS).padStart(2, '0')}`;
+---
+
+<BaseLayout surface="ink" awaitHeroLogo>
+  <Preloader slot="preloader" />
+
+  <Hero />
+  <Manifesto index={index(1)} />
+  <SelectedWork index={index(2)} />
+  <Capabilities index={index(3)} />
+  <ProofOfScale index={index(4)} />
+  <Clients index={index(5)} />
+  <Process index={index(6)} />
+  <Testimonials index={index(7)} />
+
+  <CaseCursor />
+</BaseLayout>

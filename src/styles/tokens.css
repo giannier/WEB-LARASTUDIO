@@ -1,0 +1,201 @@
+/*
+ * LARA Studio & Branding — design tokens (source of truth: docs/PLAN.md section 3).
+ *
+ * Layers:
+ *   1. Primitives in :root (plain CSS custom properties, usable anywhere).
+ *   2. Semantic aliases (--bg, --fg, --fg-muted, --line) that flip per surface
+ *      via [data-surface="ink"] / [data-surface="paper"].
+ *   3. Tailwind v4 bridge via @theme so utilities (bg-ink, text-step-3, ease-out...)
+ *      resolve to the same variables.
+ *
+ * Contrast notes (WCAG 2.x, measured 2026-12-10):
+ *   --stone   #8A8780 on --paper #F3F1EC = 3.18:1  -> FAILS 4.5:1 for body text.
+ *             Allowed on paper only for large text (>= 24px, or >= 18.66px bold) and
+ *             non-essential decoration.
+ *             on --ink #0A0A0A = 5.52:1, on --graphite #1C1C1C = 4.75:1 -> passes AA.
+ *   --stone-strong #68655F on --paper = 5.15:1 -> passes AA. Use it for secondary
+ *             body text on paper surfaces. (Not for ink surfaces: 3.41:1 there.)
+ */
+
+:root {
+  /* ---------- Color primitives ---------- */
+  --ink: #0a0a0a;
+  --paper: #f3f1ec;
+  --graphite: #1c1c1c;
+  --stone: #8a8780;
+  --stone-strong: #68655f;
+
+  --line-on-paper: rgb(10 10 10 / 0.12);
+  --line-on-ink: rgb(243 241 236 / 0.14);
+
+  /* ---------- Semantic (default surface = paper) ---------- */
+  --bg: var(--paper);
+  --fg: var(--ink);
+  --fg-muted: var(--stone-strong);
+  --line: var(--line-on-paper);
+  --focus-ring: var(--ink);
+
+  /* ---------- Type families ---------- */
+  --font-display-family: 'Archivo', 'Arial Narrow', Arial, sans-serif;
+  --font-body-family: 'Inter Tight', 'Helvetica Neue', Arial, sans-serif;
+  --font-mono-family: 'Geist Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+
+  /* ---------- Fluid type scale (360px -> 1440px viewport) ---------- */
+  --step--2: clamp(0.75rem, 0.7292rem + 0.0926vw, 0.8125rem);
+  --step--1: clamp(0.875rem, 0.8542rem + 0.0926vw, 0.9375rem);
+  --step-0: clamp(1rem, 0.9583rem + 0.1852vw, 1.125rem);
+  --step-1: clamp(1.25rem, 1.1667rem + 0.3704vw, 1.5rem);
+  --step-2: clamp(1.5rem, 1.3333rem + 0.7407vw, 2rem);
+  --step-3: clamp(2rem, 1.6667rem + 1.4815vw, 3rem);
+  --step-4: clamp(2.5rem, 1.8333rem + 2.963vw, 4.5rem);
+  --step-5: clamp(3.5rem, 2.3333rem + 5.1852vw, 7rem);
+  /* Hero display: scales with the viewport up to ~18vw. */
+  --step-display: clamp(4rem, 18vw, 20rem);
+
+  --leading-tight: 0.9;
+  --leading-snug: 1.15;
+  --leading-body: 1.55;
+  --tracking-display: -0.02em;
+  --tracking-label: 0.18em;
+
+  /* ---------- Spacing scale ---------- */
+  --space-3xs: 0.25rem;
+  --space-2xs: 0.5rem;
+  --space-xs: 0.75rem;
+  --space-s: 1rem;
+  --space-m: clamp(1rem, 0.5rem + 2.2222vw, 2.5rem);
+  --space-l: clamp(1.5rem, 0.6667rem + 3.7037vw, 4rem);
+  --space-xl: clamp(4rem, 2rem + 8.8889vw, 10rem);
+  --space-2xl: clamp(6rem, 2.6667rem + 14.8148vw, 16rem);
+
+  /* Page margins (PLAN 3.3: 24 / 40 / 64 px), set by breakpoint below. */
+  --page-margin: 1.5rem;
+  --grid-columns: 12;
+  --grid-gap: 1rem;
+
+  /* ---------- Z-index scale ---------- */
+  --z-below: -1;
+  --z-base: 0;
+  --z-raised: 10;
+  --z-sticky: 100;
+  --z-header: 200;
+  --z-overlay: 300;
+  --z-modal: 400;
+  --z-cursor: 500;
+  --z-preloader: 600;
+  --z-skip-link: 700;
+
+  /* ---------- Brand geometry ---------- */
+  /*
+   * Diagonal of the "A" strokes in the wordmark.
+   * TODO: measure on the official SVG. On the provisional trace the outer left
+   * stroke of the A reads ~50deg and the right leg ~56deg from horizontal.
+   */
+  --brand-angle: 52deg;
+  --hairline: 1px;
+
+  /* ---------- Motion (mirrored in src/lib/motion/tokens.ts) ---------- */
+  --duration-instant: 150ms;
+  --duration-fast: 250ms;
+  --duration-base: 300ms;
+  --duration-slow: 600ms;
+  --duration-slower: 900ms;
+}
+
+@media (min-width: 48rem) {
+  :root {
+    --page-margin: 2.5rem;
+    --grid-gap: 1.25rem;
+  }
+}
+
+@media (min-width: 80rem) {
+  :root {
+    --page-margin: 4rem;
+    --grid-gap: 1.5rem;
+  }
+}
+
+/* Surface switching: black <-> paper alternation drives the page rhythm. */
+[data-surface='ink'] {
+  --bg: var(--ink);
+  --fg: var(--paper);
+  --fg-muted: var(--stone);
+  --line: var(--line-on-ink);
+  --focus-ring: var(--paper);
+  background-color: var(--bg);
+  color: var(--fg);
+}
+
+[data-surface='paper'] {
+  --bg: var(--paper);
+  --fg: var(--ink);
+  --fg-muted: var(--stone-strong);
+  --line: var(--line-on-paper);
+  --focus-ring: var(--ink);
+  background-color: var(--bg);
+  color: var(--fg);
+}
+
+/*
+ * Tailwind v4 bridge.
+ * `static` keeps the easing variables emitted on :root even when no utility uses them,
+ * so plain CSS can rely on var(--ease-out) / var(--ease-in-out).
+ * These intentionally override Tailwind's default ease-out / ease-in-out.
+ */
+@theme static {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+@theme inline {
+  --color-ink: var(--ink);
+  --color-paper: var(--paper);
+  --color-graphite: var(--graphite);
+  --color-stone: var(--stone);
+  --color-stone-strong: var(--stone-strong);
+  --color-bg: var(--bg);
+  --color-fg: var(--fg);
+  --color-fg-muted: var(--fg-muted);
+  --color-line: var(--line);
+
+  --font-display: var(--font-display-family);
+  --font-sans: var(--font-body-family);
+  --font-mono: var(--font-mono-family);
+
+  --text-step--2: var(--step--2);
+  --text-step--1: var(--step--1);
+  --text-step-0: var(--step-0);
+  --text-step-1: var(--step-1);
+  --text-step-2: var(--step-2);
+  --text-step-3: var(--step-3);
+  --text-step-4: var(--step-4);
+  --text-step-5: var(--step-5);
+  --text-display: var(--step-display);
+
+  --spacing-3xs: var(--space-3xs);
+  --spacing-2xs: var(--space-2xs);
+  --spacing-xs: var(--space-xs);
+  --spacing-s: var(--space-s);
+  --spacing-m: var(--space-m);
+  --spacing-l: var(--space-l);
+  --spacing-xl: var(--space-xl);
+  --spacing-2xl: var(--space-2xl);
+  --spacing-page: var(--page-margin);
+  --spacing-gutter: var(--grid-gap);
+}
+
+/*
+ * Reduced motion: everything degrades to near-instant changes. Components that need
+ * a simple fade instead should check `prefersReducedMotion()` (src/lib/motion).
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

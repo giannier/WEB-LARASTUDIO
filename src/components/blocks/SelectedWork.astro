@@ -1,0 +1,318 @@
+---
+/**
+ * Selected work (signature moment 4): featured cases as stacked sticky cards. As the next
+ * card slides over, the one underneath scales down slightly and dims (scroll-linked,
+ * transform/opacity only). The desktop cursor follower reads `data-cursor` ("Ver caso →").
+ *
+ * Reduced motion: cards still stack (CSS sticky) but nothing scales.
+ */
+import { Image } from 'astro:assets';
+import CaseCover from './CaseCover.astro';
+import SectionHead from '@/components/ui/SectionHead.astro';
+import { disciplineLabels } from '@/content.config';
+import { getFeaturedWork } from '@/lib/work';
+
+interface Props {
+  index: string;
+}
+
+const { index } = Astro.props;
+const cases = await getFeaturedWork(6);
+const pad = (n: number) => String(n).padStart(2, '0');
+const total = pad(cases.length);
+const hasExamples = cases.some((entry) => entry.data.placeholder);
+---
+
+<section class="work" data-surface="ink" aria-labelledby="work-title" data-work-stack>
+  <div class="page-x">
+    <SectionHead id="work-title" title="Trabajo seleccionado" index={index} note={hasExamples ? 'Casos de ejemplo' : undefined} />
+  </div>
+
+  <ol class="work__stack page-x">
+    {
+      cases.map((entry, i) => {
+        const { client, title, sector, year, disciplines, cover, coverArt, coverAlt, placeholder } = entry.data;
+        const id = `case-${entry.id}`;
+        return (
+          <li class="work__item" style={`--i: ${i}`}>
+            <a
+              class="work-card"
+              href={`/trabajo/${entry.id}/`}
+              data-cursor="Ver caso →"
+              data-work-card
+              aria-labelledby={`${id}-client ${id}-title`}
+            >
+              <div class="work-card__meta">
+                <span class="work-card__index" aria-hidden="true">
+                  {pad(i + 1)} / {total}
+                </span>
+                <div>
+                  <h3 id={`${id}-client`} class="work-card__client">
+                    {client}
+                  </h3>
+                  <p id={`${id}-title`} class="work-card__title">
+                    {title}
+                  </p>
+                </div>
+                <dl class="work-card__facts">
+                  <div>
+                    <dt>Sector</dt>
+                    <dd>{sector}</dd>
+                  </div>
+                  <div>
+                    <dt>Disciplinas</dt>
+                    <dd>{disciplines.map((d) => disciplineLabels[d]).join(', ')}</dd>
+                  </div>
+                  <div>
+                    <dt>Año</dt>
+                    <dd>{year}</dd>
+                  </div>
+                </dl>
+              </div>
+              <div class="work-card__cover">
+                {cover ? (
+                  <Image src={cover} alt={coverAlt} widths={[640, 1280]} sizes="(min-width: 48rem) 66vw, 100vw" />
+                ) : (
+                  coverArt && <CaseCover art={coverArt} placeholder={placeholder} />
+                )}
+              </div>
+              <span class="work-card__shade" aria-hidden="true" data-work-shade />
+            </a>
+          </li>
+        );
+      })
+    }
+  </ol>
+
+  <div class="work__footer page-x">
+    <a href="/trabajo" class="work__all">Ver todo el trabajo <span aria-hidden="true">→</span></a>
+  </div>
+</section>
+
+<script>
+  import { onPage } from '@/lib/lifecycle';
+  import { prefersReducedMotion } from '@/lib/motion/reduced-motion';
+
+  const MIN_SCALE = 0.94;
+
+  onPage(() => {
+    const stack = document.querySelector<HTMLElement>('[data-work-stack]');
+    if (!stack || prefersReducedMotion()) return;
+
+    const items = [...stack.querySelectorAll<HTMLElement>('.work__item')];
+    const cards = items.map((item) => item.querySelector<HTMLElement>('[data-work-card]'));
+    const shades = items.map((item) => item.querySelector<HTMLElement>('[data-work-shade]'));
+    let stickTops: number[] = [];
+    let frame = 0;
+
+    const measure = () => {
+      stickTops = items.map((item) => parseFloat(getComputedStyle(item).top) || 0);
+    };
+
+    const update = () => {
+      frame = 0;
+      const viewport = window.innerHeight;
+      items.forEach((_, i) => {
+        const next = items[i + 1];
+        const card = cards[i];
+        if (!next || !card) return;
+        const travel = Math.max(viewport - stickTops[i + 1], 1);
+        const progress = Math.min(Math.max((viewport - next.getBoundingClientRect().top) / travel, 0), 1);
+        card.style.transform = progress > 0 ? `scale(${1 - (1 - MIN_SCALE) * progress})` : '';
+        const shade = shades[i];
+        if (shade) shade.style.opacity = String(progress * 0.55);
+      });
+    };
+
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    const onResize = () => {
+      measure();
+      schedule();
+    };
+
+    measure();
+    update();
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', onResize);
+
+    return () => {
+      window.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', onResize);
+      if (frame) cancelAnimationFrame(frame);
+      cards.forEach((card) => card?.style.removeProperty('transform'));
+      shades.forEach((shade) => shade?.style.removeProperty('opacity'));
+    };
+  });
+</script>
+
+<style>
+  .work {
+    padding-block: var(--space-xl);
+  }
+
+  .work__stack {
+    margin: var(--space-l) 0 0;
+    list-style: none;
+  }
+
+  .work__item {
+    position: sticky;
+    top: calc(var(--header-height) + var(--i) * 0.75rem);
+    padding-bottom: var(--space-l);
+  }
+
+  .work-card {
+    position: relative;
+    display: grid;
+    gap: var(--space-m);
+    padding-top: var(--space-s);
+    border-top: var(--hairline) solid var(--line);
+    background-color: var(--bg);
+    color: inherit;
+    text-decoration: none;
+    transform-origin: 50% 0;
+  }
+
+  .work-card__shade {
+    position: absolute;
+    inset: 0;
+    background-color: var(--ink);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .work-card__meta {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--space-s);
+    align-content: start;
+  }
+
+  .work-card__index,
+  .work-card__facts dt {
+    font-family: var(--font-mono-family);
+    font-size: var(--step--2);
+    letter-spacing: var(--tracking-label);
+    text-transform: uppercase;
+    font-variant-numeric: tabular-nums;
+    color: var(--fg-muted);
+  }
+
+  .work-card__client {
+    font-size: var(--step-3);
+    font-stretch: 112%;
+    line-height: 1;
+  }
+
+  .work-card__title {
+    margin-top: var(--space-2xs);
+    max-width: 32ch;
+    color: var(--fg-muted);
+    font-size: var(--step--1);
+  }
+
+  .work-card__facts {
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+    justify-content: start;
+    gap: var(--space-s) var(--space-m);
+    margin: 0;
+    font-size: var(--step--1);
+  }
+
+  .work-card__facts dd {
+    margin: var(--space-3xs) 0 0;
+  }
+
+  .work-card__cover {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .work-card__cover :global(.cover) {
+    aspect-ratio: 1 / 1;
+  }
+
+  .work-card__cover :global(img) {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1 / 1;
+    object-fit: cover;
+  }
+
+  .work__footer {
+    display: flex;
+    justify-content: flex-end;
+  }
+
+  .work__all {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2xs);
+    min-height: 2.75rem;
+    color: inherit;
+    font-family: var(--font-mono-family);
+    font-size: var(--step--2);
+    letter-spacing: var(--tracking-label);
+    text-transform: uppercase;
+    text-decoration: underline;
+    text-underline-offset: 0.4em;
+  }
+
+  @media (max-width: 47.99rem) {
+    .work-card__facts {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .work-card__facts div:nth-child(2) {
+      grid-column: 1 / -1;
+      order: 3;
+    }
+  }
+
+  @media (min-width: 48rem) {
+    .work-card {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: var(--grid-gap);
+    }
+
+    .work-card__meta {
+      grid-column: 1 / span 4;
+      grid-template-rows: auto 1fr auto;
+      height: 100%;
+    }
+
+    .work-card__cover {
+      grid-column: 5 / -1;
+    }
+
+    .work-card__cover :global(.cover),
+    .work-card__cover :global(img) {
+      aspect-ratio: 16 / 10;
+    }
+
+    .work-card__facts {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  @media (min-width: 48rem) and (max-height: 50rem) {
+    .work-card__cover :global(.cover),
+    .work-card__cover :global(img) {
+      aspect-ratio: 16 / 9;
+    }
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .work-card__client {
+      transition: opacity var(--duration-fast) var(--ease-out);
+    }
+
+    .work-card:hover .work-card__client {
+      opacity: 0.7;
+    }
+  }
+</style>

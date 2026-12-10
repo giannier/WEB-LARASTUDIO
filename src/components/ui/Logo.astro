@@ -1,0 +1,35 @@
+---
+/**
+ * Brand mark, inlined as SVG so it inherits `currentColor` (works on ink and paper).
+ * PROVISIONAL: the SVGs are auto-traced from the PNG — see src/assets/brand/README.md.
+ */
+import Wordmark from '@/assets/brand/lara-wordmark.svg';
+import Lockup from '@/assets/brand/lara-lockup.svg';
+
+interface Props {
+  variant?: 'wordmark' | 'lockup';
+  /** Accessible name; pass an empty string when the logo is decorative. */
+  title?: string;
+  class?: string;
+}
+
+const { variant = 'wordmark', title = 'LARA Studio & Branding', class: className } = Astro.props;
+const Svg = variant === 'lockup' ? Lockup : Wordmark;
+const decorative = title === '';
+---
+
+<Svg
+  class:list={['logo', className]}
+  role={decorative ? 'presentation' : 'img'}
+  aria-label={decorative ? undefined : title}
+  aria-hidden={decorative ? 'true' : undefined}
+/>
+
+<style>
+  .logo {
+    display: block;
+    width: 100%;
+    height: auto;
+    color: inherit;
+  }
+</style>

@@ -1,0 +1,88 @@
+---
+/**
+ * Page transition (signature moment 3): an ink curtain wipes across at --brand-angle
+ * (clip-path), the next page loads behind it, then the curtain exits the same way.
+ * Hooks into Astro's ClientRouter: the loader waits for the cover animation, and the
+ * reveal runs after the swap. The element is persisted across navigations.
+ * Reduced motion: a short opacity fade instead of the wipe.
+ */
+---
+
+<div class="page-curtain" data-page-curtain transition:persist="page-curtain" aria-hidden="true"></div>
+
+<script>
+  import { wipePolygon } from '@/lib/geometry';
+  import { durationMs, easingCss } from '@/lib/motion/tokens';
+  import { prefersReducedMotion } from '@/lib/motion/reduced-motion';
+
+  let covered = false;
+
+  /** Resolves when the animation ends, or after a grace period if frames are throttled. */
+  const settled = (animation: Animation) =>
+    Promise.race([
+      animation.finished.catch(() => undefined),
+      new Promise((resolve) => window.setTimeout(resolve, durationMs.slow + 250)),
+    ]);
+
+  const getCurtain = () => document.querySelector<HTMLElement>('[data-page-curtain]');
+
+  function animate(curtain: HTMLElement, from: [number, number], to: [number, number]): Animation {
+    curtain.getAnimations().forEach((animation) => animation.cancel());
+    if (prefersReducedMotion()) {
+      const fade = [{ opacity: from[1] > from[0] ? 1 : 0 }, { opacity: to[1] > to[0] ? 1 : 0 }];
+      return curtain.animate(fade, { duration: durationMs.instant, easing: easingCss.out, fill: 'forwards' });
+    }
+    const { innerWidth: width, innerHeight: height } = window;
+    return curtain.animate(
+      [{ clipPath: wipePolygon(width, height, ...from) }, { clipPath: wipePolygon(width, height, ...to) }],
+      { duration: durationMs.slow, easing: easingCss.inOut, fill: 'forwards' },
+    );
+  }
+
+  document.addEventListener('astro:before-preparation', (event) => {
+    const curtain = getCurtain();
+    if (!curtain) return;
+    const originalLoader = event.loader;
+    event.loader = async () => {
+      covered = true;
+      curtain.dataset.active = '';
+      // Load the next page while the curtain covers the current one.
+      await Promise.all([settled(animate(curtain, [0, 0], [0, 1])), originalLoader()]);
+    };
+  });
+
+  document.addEventListener('astro:after-swap', () => {
+    const curtain = getCurtain();
+    if (!curtain || !covered) return;
+    covered = false;
+    const reveal = animate(curtain, [0, 1], [1, 1]);
+    void settled(reveal).then(() => {
+      // A newer navigation may have started a cover animation meanwhile.
+      if (covered) return;
+      delete curtain.dataset.active;
+      reveal.cancel();
+    });
+  });
+</script>
+
+<style>
+  .page-curtain {
+    position: fixed;
+    inset: 0;
+    z-index: calc(var(--z-preloader) - 1);
+    background-color: var(--ink);
+    clip-path: polygon(0 0, 0 0, 0 0, 0 0);
+    pointer-events: none;
+  }
+
+  .page-curtain[data-active] {
+    pointer-events: auto;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .page-curtain {
+      clip-path: none;
+      opacity: 0;
+    }
+  }
+</style>

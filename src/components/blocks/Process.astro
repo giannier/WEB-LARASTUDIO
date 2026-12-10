@@ -1,0 +1,195 @@
+---
+/**
+ * Process: Descubrir → Definir → Diseñar → Desplegar.
+ * - Default (mobile, no JS, reduced motion): plain vertical list.
+ * - Desktop (>= 64rem) without reduced motion: the section is pinned and the steps scroll
+ *   horizontally, scrubbed to vertical scroll (GSAP ScrollTrigger pin). The horizontal
+ *   layout class is added by JS only, inside gsap.matchMedia, and removed on cleanup.
+ */
+import SectionHead from '@/components/ui/SectionHead.astro';
+import { process } from '@/data/home';
+
+interface Props {
+  index: string;
+}
+
+const { index } = Astro.props;
+const total = String(process.length).padStart(2, '0');
+---
+
+<section class="process" data-surface="ink" aria-labelledby="process-title" data-process>
+  <div class="process__frame">
+    <div class="process__head page-x">
+      <SectionHead id="process-title" title="Proceso" index={index} />
+      <p class="process__intro">Un método claro, con entregables concretos en cada fase.</p>
+    </div>
+
+    <ol class="process__track page-x" data-process-track>
+      {
+        process.map((step, i) => (
+          <li class="process__step">
+            <span class="process__index" aria-hidden="true">
+              {String(i + 1).padStart(2, '0')} / {total}
+            </span>
+            <h3 class="process__name">
+              {step.name}
+              {i < process.length - 1 && (
+                <span class="process__arrow" aria-hidden="true">
+                  →
+                </span>
+              )}
+            </h3>
+            <p class="process__description">{step.description}</p>
+            <ul class="process__deliverables" aria-label={`Entregables de ${step.name}`}>
+              {step.deliverables.map((item) => (
+                <li>{item}</li>
+              ))}
+            </ul>
+          </li>
+        ))
+      }
+    </ol>
+  </div>
+</section>
+
+<script>
+  import { onPage } from '@/lib/lifecycle';
+  import { gsap } from '@/lib/motion/gsap';
+
+  onPage(() => {
+    const section = document.querySelector<HTMLElement>('[data-process]');
+    const track = section?.querySelector<HTMLElement>('[data-process-track]');
+    if (!section || !track) return;
+
+    const mm = gsap.matchMedia();
+
+    mm.add('(min-width: 64rem) and (prefers-reduced-motion: no-preference)', () => {
+      section.classList.add('is-horizontal');
+      const distance = () => Math.max(track.scrollWidth - document.documentElement.clientWidth, 0);
+
+      gsap.to(track, {
+        x: () => -distance(),
+        ease: 'none',
+        scrollTrigger: {
+          trigger: section,
+          start: 'top top',
+          end: () => `+=${distance()}`,
+          pin: true,
+          scrub: true,
+          invalidateOnRefresh: true,
+        },
+      });
+
+      return () => section.classList.remove('is-horizontal');
+    });
+
+    return () => mm.revert();
+  });
+</script>
+
+<style>
+  .process {
+    padding-block: var(--space-xl);
+    overflow: hidden;
+  }
+
+  .process__intro {
+    margin-top: var(--space-m);
+    max-width: 28ch;
+    font-family: var(--font-display-family);
+    font-size: var(--step-3);
+    font-weight: 500;
+    line-height: var(--leading-snug);
+    letter-spacing: var(--tracking-display);
+  }
+
+  .process__track {
+    display: grid;
+    gap: var(--space-l);
+    margin: var(--space-l) 0 0;
+    list-style: none;
+  }
+
+  .process__step {
+    display: grid;
+    align-content: start;
+    gap: var(--space-s);
+    padding-top: var(--space-s);
+    border-top: var(--hairline) solid var(--line);
+  }
+
+  .process__index,
+  .process__deliverables {
+    font-family: var(--font-mono-family);
+    font-size: var(--step--2);
+    letter-spacing: var(--tracking-label);
+    text-transform: uppercase;
+    color: var(--fg-muted);
+  }
+
+  .process__name {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-s);
+    font-size: var(--step-4);
+    font-stretch: 115%;
+    line-height: 1;
+  }
+
+  .process__arrow {
+    font-family: var(--font-mono-family);
+    font-size: var(--step-1);
+    color: var(--fg-muted);
+  }
+
+  .process__description {
+    max-width: 38ch;
+  }
+
+  .process__deliverables {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2xs);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .process__deliverables li {
+    padding: 0.35em 0.7em;
+    border: var(--hairline) solid var(--line);
+  }
+
+  @media (min-width: 48rem) {
+    .process__track {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+
+  /* Horizontal mode (desktop + JS + motion allowed). */
+  .process.is-horizontal {
+    padding-block: 0;
+  }
+
+  .process.is-horizontal .process__frame {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: var(--space-l);
+    height: 100svh;
+    padding-top: var(--header-height);
+  }
+
+  .process.is-horizontal .process__track {
+    display: flex;
+    gap: var(--space-l);
+    width: max-content;
+    margin-top: 0;
+    will-change: transform;
+  }
+
+  .process.is-horizontal .process__step {
+    width: min(38rem, 42vw);
+  }
+</style>

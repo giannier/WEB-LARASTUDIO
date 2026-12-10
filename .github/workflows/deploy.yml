@@ -1,0 +1,100 @@
+# Build the static site and publish it to the `production` branch, which cPanel
+# Git Version Control pulls and deploys (see docs/DEPLOY.md).
+#
+# Why not force-push an orphan branch: cPanel pulls with --ff-only, so the
+# production branch must keep a linear history. Each deploy is one new commit
+# on top of the previous one containing the full build output.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-latest
+    env:
+      CPANEL_HOST: ${{ secrets.CPANEL_HOST }}
+      CPANEL_USER: ${{ secrets.CPANEL_USER }}
+      CPANEL_TOKEN: ${{ secrets.CPANEL_TOKEN }}
+      CPANEL_REPO_ROOT: ${{ secrets.CPANEL_REPO_ROOT }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type check
+        run: npm run check
+
+      - name: Build
+        run: npm run build
+
+      - name: Add cPanel deployment file
+        run: cp deploy/.cpanel.yml dist/.cpanel.yml
+
+      - name: Publish dist to production branch
+        run: |
+          set -euo pipefail
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          if git ls-remote --exit-code --heads origin production >/dev/null; then
+            git fetch --depth=1 origin production
+            git worktree add --detach "$RUNNER_TEMP/publish" FETCH_HEAD
+          else
+            git worktree add --orphan -b production "$RUNNER_TEMP/publish"
+          fi
+
+          # Mirror dist/ (including dotfiles such as .htaccess and .cpanel.yml).
+          rsync -a --delete --exclude='.git' dist/ "$RUNNER_TEMP/publish/"
+
+          cd "$RUNNER_TEMP/publish"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Build output unchanged; nothing to publish."
+            exit 0
+          fi
+          git commit -m "deploy: ${GITHUB_SHA::7}"
+          git push origin HEAD:refs/heads/production
+
+      # Optional: fully automatic deploy through the cPanel UAPI.
+      # Runs only when all CPANEL_* secrets are set. Verified against api.docs.cpanel.net
+      # (VersionControl/update: repository_root required, branch triggers the pull;
+      # VersionControlDeployment/create: repository_root required).
+      # UAPI answers HTTP 200 even on failure, so the JSON `status` field is checked.
+      - name: Trigger cPanel pull and deploy
+        if: env.CPANEL_HOST != '' && env.CPANEL_USER != '' && env.CPANEL_TOKEN != '' && env.CPANEL_REPO_ROOT != ''
+        run: |
+          set -euo pipefail
+          uapi() {
+            local endpoint="$1"; shift
+            local response
+            response=$(curl -fsS --get \
+              -H "Authorization: cpanel ${CPANEL_USER}:${CPANEL_TOKEN}" \
+              "https://${CPANEL_HOST}:2083/execute/${endpoint}" "$@")
+            echo "$response" | jq -c '{status, errors, messages}'
+            [ "$(echo "$response" | jq -r '.status')" = "1" ]
+          }
+
+          uapi VersionControl/update \
+            --data-urlencode "repository_root=${CPANEL_REPO_ROOT}" \
+            --data-urlencode "branch=production"
+
+          uapi VersionControlDeployment/create \
+            --data-urlencode "repository_root=${CPANEL_REPO_ROOT}"

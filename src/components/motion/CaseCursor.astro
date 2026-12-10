@@ -1,0 +1,103 @@
+---
+/**
+ * Desktop cursor follower (signature moment 4). Appears next to the native cursor over any
+ * element with `data-cursor="..."` and shows that label (e.g. "Ver caso →").
+ *
+ * - The native cursor is never hidden (accessibility); this is an extra label only.
+ * - Only with (hover: hover) and (pointer: fine) and no reduced motion; hidden otherwise.
+ * - Spring-follow via Motion (springValue); only transform/opacity are animated.
+ */
+---
+
+<div class="case-cursor" aria-hidden="true" data-case-cursor>
+  <span class="case-cursor__label" data-case-cursor-label></span>
+</div>
+
+<script>
+  import { onPage } from '@/lib/lifecycle';
+  import { createSpring2D } from '@/lib/motion/spring';
+
+  const QUERY = '(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)';
+
+  onPage(() => {
+    const cursor = document.querySelector<HTMLElement>('[data-case-cursor]');
+    const label = cursor?.querySelector<HTMLElement>('[data-case-cursor-label]');
+    if (!cursor || !label || !window.matchMedia(QUERY).matches) return;
+
+    const spring = createSpring2D({ stiffness: 500, damping: 42, mass: 0.5 }, (x, y) => {
+      cursor.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+    });
+    let pointer: { x: number; y: number } | null = null;
+
+    const resolve = (target: Element | null) => {
+      const text = target?.closest('[data-cursor]')?.getAttribute('data-cursor');
+      if (text && label.textContent !== text) label.textContent = text;
+      cursor.toggleAttribute('data-visible', Boolean(text));
+    };
+
+    const onMove = (event: PointerEvent) => {
+      if (event.pointerType !== 'mouse') return;
+      // First move: jump into place instead of springing in from the corner.
+      if (!pointer) spring.jump(event.clientX, event.clientY);
+      pointer = { x: event.clientX, y: event.clientY };
+      spring.set(pointer.x, pointer.y);
+      resolve(event.target as Element | null);
+    };
+    // Content scrolls under a still pointer: re-check what is beneath it.
+    const onScroll = () => pointer && resolve(document.elementFromPoint(pointer.x, pointer.y));
+    const onLeave = () => cursor.removeAttribute('data-visible');
+
+    window.addEventListener('pointermove', onMove, { passive: true });
+    window.addEventListener('scroll', onScroll, { passive: true });
+    document.documentElement.addEventListener('pointerleave', onLeave);
+
+    return () => {
+      spring.destroy();
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('scroll', onScroll);
+      document.documentElement.removeEventListener('pointerleave', onLeave);
+      cursor.removeAttribute('data-visible');
+    };
+  });
+</script>
+
+<style>
+  .case-cursor {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: var(--z-cursor);
+    display: none;
+    pointer-events: none;
+  }
+
+  .case-cursor__label {
+    display: block;
+    padding: 0.6rem 0.9rem;
+    background-color: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-mono-family);
+    font-size: var(--step--2);
+    letter-spacing: var(--tracking-label);
+    text-transform: uppercase;
+    white-space: nowrap;
+    /* Offset from the pointer so the native cursor stays visible. */
+    transform: translate(1rem, 1rem) scale(0.95);
+    transform-origin: 0 0;
+    opacity: 0;
+    transition:
+      opacity var(--duration-instant) var(--ease-out),
+      transform var(--duration-fast) var(--ease-out);
+  }
+
+  .case-cursor[data-visible] .case-cursor__label {
+    opacity: 1;
+    transform: translate(1rem, 1rem) scale(1);
+  }
+
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .case-cursor {
+      display: block;
+    }
+  }
+</style>

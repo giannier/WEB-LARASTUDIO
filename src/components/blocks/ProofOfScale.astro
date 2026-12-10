@@ -1,0 +1,142 @@
+---
+/**
+ * Proof of scale: four figures that count up when they enter the viewport.
+ * The final value is rendered in the HTML (no-JS / SEO / screen readers); the animated
+ * copy is aria-hidden. Tabular numerals + reserved width prevent layout shift.
+ * Reduced motion: no count-up.
+ */
+import SectionHead from '@/components/ui/SectionHead.astro';
+import { figures, hasPlaceholders } from '@/data/home';
+
+interface Props {
+  index: string;
+}
+
+const { index } = Astro.props;
+---
+
+<section class="proof page-x" data-surface="ink" aria-labelledby="proof-title" data-proof>
+  <SectionHead id="proof-title" title="En cifras" index={index} note={hasPlaceholders(figures) ? 'Datos de ejemplo' : undefined} />
+
+  <dl class="proof__list">
+    {
+      figures.map((figure) => {
+        const text = `${figure.value}${figure.suffix ?? ''}`;
+        return (
+          <div class="proof__item">
+            <dt class="proof__label">{figure.label}</dt>
+            <dd class="proof__value" style={`--digits: ${text.length}`}>
+              <span class="sr-only">{text}</span>
+              <span aria-hidden="true" data-count-to={figure.value} data-count-suffix={figure.suffix ?? ''}>
+                {text}
+              </span>
+            </dd>
+          </div>
+        );
+      })
+    }
+  </dl>
+</section>
+
+<script>
+  import { onPage } from '@/lib/lifecycle';
+  import { durationMs } from '@/lib/motion/tokens';
+  import { prefersReducedMotion } from '@/lib/motion/reduced-motion';
+
+  const COUNT_MS = durationMs.slower + 500;
+  // easeOutQuart: close to --ease-out, cheap to evaluate per frame.
+  const easeOut = (t: number) => 1 - Math.pow(1 - t, 4);
+
+  onPage(() => {
+    const section = document.querySelector<HTMLElement>('[data-proof]');
+    if (!section || prefersReducedMotion() || !('IntersectionObserver' in window)) return;
+
+    const counters = [...section.querySelectorAll<HTMLElement>('[data-count-to]')];
+    const frames = new Set<number>();
+
+    const run = (el: HTMLElement) => {
+      const to = Number(el.dataset.countTo);
+      const suffix = el.dataset.countSuffix ?? '';
+      const start = performance.now();
+      const step = (now: number) => {
+        const t = Math.min((now - start) / COUNT_MS, 1);
+        el.textContent = `${Math.round(to * easeOut(t))}${suffix}`;
+        if (t < 1) frames.add(requestAnimationFrame(step));
+      };
+      frames.add(requestAnimationFrame(step));
+    };
+
+    // Counters still below the fold start at zero; ones already on screen keep their final value.
+    const pending = counters.filter((counter) => counter.getBoundingClientRect().top > window.innerHeight);
+    pending.forEach((counter) => (counter.textContent = `0${counter.dataset.countSuffix ?? ''}`));
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          observer.unobserve(entry.target);
+          run(entry.target as HTMLElement);
+        }
+      },
+      { threshold: 0.6 },
+    );
+    pending.forEach((counter) => observer.observe(counter));
+
+    return () => {
+      observer.disconnect();
+      frames.forEach((id) => cancelAnimationFrame(id));
+      counters.forEach((counter) => (counter.textContent = `${counter.dataset.countTo}${counter.dataset.countSuffix ?? ''}`));
+    };
+  });
+</script>
+
+<style>
+  .proof {
+    padding-block: var(--space-xl);
+  }
+
+  .proof__list {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-l) var(--grid-gap);
+    margin: var(--space-l) 0 0;
+  }
+
+  .proof__item {
+    display: flex;
+    flex-direction: column-reverse;
+    gap: var(--space-2xs);
+    padding-top: var(--space-s);
+    border-top: var(--hairline) solid var(--line);
+  }
+
+  .proof__value {
+    margin: 0;
+    font-family: var(--font-display-family);
+    font-size: var(--step-5);
+    font-stretch: 115%;
+    font-weight: 600;
+    line-height: 0.9;
+    letter-spacing: var(--tracking-display);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .proof__value [aria-hidden] {
+    display: inline-block;
+    min-width: calc(var(--digits) * 0.72em);
+  }
+
+  .proof__label {
+    font-family: var(--font-mono-family);
+    font-size: var(--step--2);
+    letter-spacing: var(--tracking-label);
+    text-transform: uppercase;
+    color: var(--fg-muted);
+  }
+
+  @media (min-width: 64rem) {
+    .proof__list {
+      grid-template-columns: repeat(4, 1fr);
+    }
+  }
+</style>

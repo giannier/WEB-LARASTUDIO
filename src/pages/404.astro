@@ -1,0 +1,25 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import Label from '@/components/ui/Label.astro';
+import Rule from '@/components/ui/Rule.astro';
+import Button from '@/components/ui/Button.astro';
+---
+
+<BaseLayout title="Página no encontrada" noindex surface="ink">
+  <section data-surface="ink" class="page-x flex min-h-dvh flex-col justify-between pb-l pt-[calc(var(--header-height)+var(--space-l))]">
+    <div>
+      <Label muted>Error 404</Label>
+      <Rule class="mt-s" />
+    </div>
+    <div>
+      <h1 class="font-display text-step-5 leading-[0.95]">Esta página no existe.</h1>
+      <p class="mt-m max-w-[32rem] text-step-1 text-fg-muted">
+        Puede que el enlace haya cambiado o que la dirección esté mal escrita.
+      </p>
+    </div>
+    <div class="flex flex-wrap gap-s">
+      <Button href="/">Volver al inicio</Button>
+      <Button href="/trabajo" variant="outline">Ver trabajo</Button>
+    </div>
+  </section>
+</BaseLayout>

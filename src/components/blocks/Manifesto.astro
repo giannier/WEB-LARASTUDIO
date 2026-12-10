@@ -1,0 +1,95 @@
+---
+/**
+ * Manifesto: large statement revealed word by word as it scrolls through the viewport
+ * (GSAP scrub). Words animate opacity 0.15 -> 1 only: the text stays in the DOM, readable
+ * by screen readers and fully visible without JS or with reduced motion.
+ */
+import SectionHead from '@/components/ui/SectionHead.astro';
+import { manifesto } from '@/data/home';
+
+interface Props {
+  index: string;
+}
+
+const { index } = Astro.props;
+---
+
+<section class="manifesto page-x" data-surface="paper" aria-labelledby="manifesto-title" data-manifesto>
+  <SectionHead id="manifesto-title" title="Manifiesto" index={index} />
+  <div class="manifesto__text">
+    {
+      manifesto.map((line) => (
+        <p>
+          {line.split(' ').map((word, i, words) => (
+            <>
+              <span class="manifesto__word" data-word>
+                {word}
+              </span>
+              {i < words.length - 1 ? ' ' : ''}
+            </>
+          ))}
+        </p>
+      ))
+    }
+  </div>
+</section>
+
+<script>
+  import { onPage } from '@/lib/lifecycle';
+  import { gsap } from '@/lib/motion/gsap';
+
+  onPage(() => {
+    const section = document.querySelector<HTMLElement>('[data-manifesto]');
+    if (!section) return;
+    const words = section.querySelectorAll<HTMLElement>('[data-word]');
+    const mm = gsap.matchMedia();
+
+    mm.add('(prefers-reduced-motion: no-preference)', () => {
+      gsap.fromTo(
+        words,
+        { opacity: 0.15 },
+        {
+          opacity: 1,
+          ease: 'none',
+          stagger: 0.1,
+          scrollTrigger: {
+            trigger: section.querySelector('.manifesto__text'),
+            start: 'top 85%',
+            end: 'bottom 45%',
+            scrub: true,
+          },
+        },
+      );
+    });
+
+    return () => mm.revert();
+  });
+</script>
+
+<style>
+  .manifesto {
+    padding-block: var(--space-xl);
+  }
+
+  .manifesto__text {
+    display: grid;
+    gap: var(--space-m);
+    margin-top: var(--space-l);
+    max-width: 62rem;
+    font-family: var(--font-display-family);
+    font-size: var(--step-4);
+    font-weight: 500;
+    line-height: 1.08;
+    letter-spacing: var(--tracking-display);
+  }
+
+  .manifesto__text p {
+    text-wrap: balance;
+  }
+
+  @media (min-width: 64rem) {
+    .manifesto__text {
+      margin-left: calc((100% + var(--grid-gap)) / 12 * 3);
+    }
+  }
+</style>

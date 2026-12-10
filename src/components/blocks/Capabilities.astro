@@ -1,0 +1,359 @@
+---
+/**
+ * Capabilities: indexed accordion (01–04). Each row is a real <button> with aria-expanded /
+ * aria-controls; panels are labelled regions. Opening is instant (no height animation:
+ * only opacity/transform on the panel content via @starting-style).
+ *
+ * Desktop with a fine pointer: a floating case cover follows the cursor while hovering a
+ * row (lerped transform). Disabled on touch and under reduced motion.
+ */
+import CaseCover from './CaseCover.astro';
+import SectionHead from '@/components/ui/SectionHead.astro';
+import { capabilities } from '@/data/home';
+import { getWork } from '@/lib/work';
+
+interface Props {
+  index: string;
+}
+
+const { index } = Astro.props;
+const work = await getWork();
+const previewFor = (slug: string) => work.find((entry) => entry.id === slug);
+---
+
+<section class="capabilities page-x" data-surface="paper" aria-labelledby="capabilities-title" data-capabilities>
+  <SectionHead id="capabilities-title" title="Capacidades" index={index} />
+
+  <div class="capabilities__grid">
+    <p class="capabilities__intro">
+      Cuatro disciplinas, un solo equipo. Entramos donde la marca lo necesita y nos quedamos hasta que funciona.
+    </p>
+
+    <ol class="capabilities__list">
+      {
+        capabilities.map((capability, i) => {
+          const panelId = `capability-${capability.id}`;
+          const buttonId = `${panelId}-button`;
+          return (
+            <li class="capability" data-capability={capability.id}>
+              <h3 class="capability__heading">
+                <button
+                  type="button"
+                  id={buttonId}
+                  class="capability__button"
+                  aria-expanded={i === 0 ? 'true' : 'false'}
+                  aria-controls={panelId}
+                  data-capability-button
+                >
+                  <span class="capability__index" aria-hidden="true">
+                    {String(i + 1).padStart(2, '0')}
+                  </span>
+                  <span class="capability__name">{capability.name}</span>
+                  <span class="capability__icon" aria-hidden="true" />
+                </button>
+              </h3>
+              <div id={panelId} class="capability__panel" role="region" aria-labelledby={buttonId} hidden={i !== 0}>
+                <p class="capability__summary">{capability.summary}</p>
+                <ul class="capability__services">
+                  {capability.services.map((service) => (
+                    <li>{service}</li>
+                  ))}
+                </ul>
+              </div>
+            </li>
+          );
+        })
+      }
+    </ol>
+  </div>
+
+  <div class="capabilities__preview" aria-hidden="true" data-capability-preview>
+    {
+      capabilities.map((capability) => {
+        const entry = previewFor(capability.previewCase);
+        return entry?.data.coverArt ? (
+          <div class="capabilities__preview-item" data-preview-for={capability.id}>
+            <CaseCover art={entry.data.coverArt} />
+          </div>
+        ) : null;
+      })
+    }
+  </div>
+</section>
+
+<script>
+  import { hasFinePointer, onPage } from '@/lib/lifecycle';
+  import { prefersReducedMotion } from '@/lib/motion/reduced-motion';
+
+  onPage(() => {
+    const section = document.querySelector<HTMLElement>('[data-capabilities]');
+    if (!section) return;
+
+    /* ---------- Accordion ---------- */
+    const buttons = [...section.querySelectorAll<HTMLButtonElement>('[data-capability-button]')];
+    const onClick = (event: Event) => {
+      const button = event.currentTarget as HTMLButtonElement;
+      const panel = document.getElementById(button.getAttribute('aria-controls') ?? '');
+      if (!panel) return;
+      const expanded = button.getAttribute('aria-expanded') === 'true';
+      button.setAttribute('aria-expanded', String(!expanded));
+      panel.hidden = expanded;
+    };
+    buttons.forEach((button) => button.addEventListener('click', onClick));
+
+    const cleanupAccordion = () => buttons.forEach((button) => button.removeEventListener('click', onClick));
+    if (!hasFinePointer() || prefersReducedMotion()) return cleanupAccordion;
+
+    /* ---------- Floating preview following the cursor ---------- */
+    const preview = section.querySelector<HTMLElement>('[data-capability-preview]');
+    const rows = [...section.querySelectorAll<HTMLElement>('[data-capability]')];
+    if (!preview) return cleanupAccordion;
+
+    const target = { x: 0, y: 0 };
+    const current = { x: 0, y: 0 };
+    let frame = 0;
+    let active: string | null = null;
+
+    const render = () => {
+      current.x += (target.x - current.x) * 0.18;
+      current.y += (target.y - current.y) * 0.18;
+      preview.style.transform = `translate3d(${current.x}px, ${current.y}px, 0)`;
+      frame = Math.abs(target.x - current.x) + Math.abs(target.y - current.y) > 0.5 ? requestAnimationFrame(render) : 0;
+    };
+
+    const setActive = (id: string | null) => {
+      if (id === active) return;
+      active = id;
+      preview.toggleAttribute('data-visible', id !== null);
+      preview.querySelectorAll<HTMLElement>('[data-preview-for]').forEach((item) => {
+        item.toggleAttribute('data-active', item.dataset.previewFor === id);
+      });
+    };
+
+    const onMove = (event: PointerEvent) => {
+      target.x = event.clientX + 24;
+      target.y = event.clientY - preview.offsetHeight / 2;
+      if (!active) {
+        current.x = target.x;
+        current.y = target.y;
+      }
+      const row = (event.target as Element).closest<HTMLElement>('[data-capability]');
+      setActive(row?.dataset.capability ?? null);
+      if (!frame) frame = requestAnimationFrame(render);
+    };
+    const onLeave = () => setActive(null);
+
+    rows.forEach((row) => {
+      row.addEventListener('pointermove', onMove);
+      row.addEventListener('pointerleave', onLeave);
+    });
+
+    return () => {
+      cleanupAccordion();
+      rows.forEach((row) => {
+        row.removeEventListener('pointermove', onMove);
+        row.removeEventListener('pointerleave', onLeave);
+      });
+      if (frame) cancelAnimationFrame(frame);
+      setActive(null);
+    };
+  });
+</script>
+
+<style>
+  .capabilities {
+    padding-block: var(--space-xl);
+  }
+
+  .capabilities__grid {
+    display: grid;
+    gap: var(--space-l);
+    margin-top: var(--space-l);
+  }
+
+  .capabilities__intro {
+    max-width: 30ch;
+    font-size: var(--step-1);
+    line-height: var(--leading-snug);
+    color: var(--fg-muted);
+  }
+
+  .capabilities__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-top: var(--hairline) solid var(--line);
+  }
+
+  .capability {
+    border-bottom: var(--hairline) solid var(--line);
+  }
+
+  .capability__heading {
+    margin: 0;
+    font: inherit;
+  }
+
+  .capability__button {
+    display: grid;
+    grid-template-columns: 3rem 1fr auto;
+    align-items: baseline;
+    width: 100%;
+    padding: var(--space-s) 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .capability__index {
+    font-family: var(--font-mono-family);
+    font-size: var(--step--2);
+    letter-spacing: var(--tracking-label);
+    color: var(--fg-muted);
+  }
+
+  .capability__name {
+    font-family: var(--font-display-family);
+    font-size: var(--step-3);
+    font-stretch: 110%;
+    font-weight: 600;
+    line-height: 1.05;
+    letter-spacing: var(--tracking-display);
+    transition: transform var(--duration-fast) var(--ease-out);
+  }
+
+  /* Plus sign that turns into a minus (the vertical stroke rotates flat). */
+  .capability__icon {
+    position: relative;
+    align-self: center;
+    width: 1rem;
+    height: 1rem;
+  }
+
+  .capability__icon::before,
+  .capability__icon::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 50%;
+    width: 100%;
+    height: 1.5px;
+    background-color: currentColor;
+    transition: transform var(--duration-fast) var(--ease-out);
+  }
+
+  .capability__icon::after {
+    transform: rotate(90deg);
+  }
+
+  .capability__button[aria-expanded='true'] .capability__icon::after {
+    transform: rotate(0deg);
+  }
+
+  .capability__panel {
+    display: grid;
+    gap: var(--space-s);
+    padding: 0 0 var(--space-m) 3rem;
+    transition:
+      opacity var(--duration-base) var(--ease-out),
+      transform var(--duration-base) var(--ease-out);
+  }
+
+  @starting-style {
+    .capability__panel {
+      opacity: 0;
+      transform: translateY(-0.5rem);
+    }
+  }
+
+  .capability__summary {
+    max-width: 44ch;
+  }
+
+  .capability__services {
+    display: grid;
+    gap: var(--space-3xs) var(--space-m);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-family: var(--font-mono-family);
+    font-size: var(--step--2);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--fg-muted);
+  }
+
+  .capabilities__preview {
+    display: none;
+  }
+
+  @media (min-width: 48rem) {
+    .capability__services {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+
+  @media (min-width: 64rem) {
+    .capabilities__grid {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: var(--grid-gap);
+    }
+
+    .capabilities__intro {
+      grid-column: 1 / span 3;
+    }
+
+    .capabilities__list {
+      grid-column: 4 / -1;
+    }
+
+    .capability__button {
+      grid-template-columns: 5rem 1fr auto;
+    }
+
+    .capability__panel {
+      padding-left: 5rem;
+    }
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .capability__button:hover .capability__name {
+      transform: translateX(0.5rem);
+    }
+
+    .capabilities__preview {
+      position: fixed;
+      top: 0;
+      left: 0;
+      z-index: var(--z-overlay);
+      display: block;
+      width: clamp(14rem, 22vw, 22rem);
+      aspect-ratio: 16 / 10;
+      pointer-events: none;
+    }
+
+    .capabilities__preview-item {
+      position: absolute;
+      inset: 0 auto auto 0;
+      width: 100%;
+      opacity: 0;
+      transform: scale(0.95);
+      transition:
+        opacity var(--duration-fast) var(--ease-out),
+        transform var(--duration-fast) var(--ease-out);
+    }
+
+    .capabilities__preview[data-visible] .capabilities__preview-item[data-active] {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .capabilities__preview {
+      display: none;
+    }
+  }
+</style>
